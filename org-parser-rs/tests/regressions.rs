@@ -553,13 +553,15 @@ fn implicit_home_links_require_a_known_user_before_the_first_slash() {
 
 #[cfg(target_os = "linux")]
 #[test]
-fn default_home_lookup_recognizes_a_local_account() {
-    let Ok(passwd) = std::fs::read_to_string("/etc/passwd") else {
+fn default_home_lookup_recognizes_the_current_account() {
+    // Minimal containers may have no entry for the process UID.
+    let Ok(user) = std::process::Command::new("id").arg("-un").output() else {
         return;
     };
-    let Some((name, _)) = passwd.lines().find_map(|line| line.split_once(':')) else {
+    if !user.status.success() {
         return;
-    };
+    }
+    let name = std::str::from_utf8(&user.stdout).unwrap().trim_end();
     let source = format!("[[~{name}/doc]]");
     let doc = parse(&source);
     let [link] = exactly(objects!(&doc, O::Link(link) => link));
