@@ -1,0 +1,2 @@
+- The project aims to build a 100% compliant Org-mode parser in Rust.
+- Use Conventional Commits. Include a scope for changes to a specific component (`fix(thingy): broken thing`) and omit it for project-wide changes (`feat: xyz`).
