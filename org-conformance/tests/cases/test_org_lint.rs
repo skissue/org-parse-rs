@@ -312,7 +312,6 @@ mod incomplete_citation {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn no_key() {
         let doc = parse("[cite:foo]");
         assert!(objects!(&doc, O::Citation { .. }).is_empty());
@@ -320,7 +319,6 @@ mod incomplete_citation {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn no_closing_bracket() {
         let doc = parse("[cite:@foo");
         assert!(objects!(&doc, O::Citation { .. }).is_empty());
@@ -328,7 +326,6 @@ mod incomplete_citation {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn complete() {
         let doc = parse("[cite:@foo]");
         assert_eq!(objects!(&doc, O::Citation { .. }).len(), 1);

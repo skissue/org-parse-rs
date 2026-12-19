@@ -1,5 +1,6 @@
 use crate::{Object, ObjectKind as Kind, Parser};
 
+mod citation;
 mod tex;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -8,6 +9,7 @@ pub(crate) enum Context {
     Title,
     TableCell,
     Keyword,
+    CitationAffix,
 }
 
 /// A successful match gives the object and its byte length before post-blank.
@@ -42,7 +44,7 @@ impl<'s> Parser<'s, '_> {
                 kind,
             });
         }
-        if start < text.len() || objects.is_empty() {
+        if start < text.len() || (objects.is_empty() && context == Context::Title) {
             objects.push(self.plain_text(&text[start..]));
         }
         objects
@@ -86,7 +88,12 @@ impl<'s> Parser<'s, '_> {
             }
             '\\' => tex::backslash(rest, self.config),
             '$' => tex::dollar(rest, prev),
-            '[' if context != Context::Keyword && rest.starts_with("[fn:") => {
+            '[' if context != Context::CitationAffix && rest.starts_with("[cite") => {
+                self.citation(rest)
+            }
+            '[' if !matches!(context, Context::Keyword | Context::CitationAffix)
+                && rest.starts_with("[fn:") =>
+            {
                 self.footnote_reference(rest)
             }
             '[' | '<' => crate::time::timestamp(rest)

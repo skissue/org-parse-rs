@@ -67,12 +67,7 @@ impl<'s> Parser<'s, '_> {
         let (definition, len) = if tail.starts_with(':') {
             let group = square_group(text)?;
             let body = &group[text.len() - tail.len() + 1..group.len() - 1];
-            let objects = if body.is_empty() {
-                Vec::new()
-            } else {
-                self.objects(body, Context::Standard)
-            };
-            (Some(objects), group.len())
+            (Some(self.objects(body, Context::Standard)), group.len())
         } else if label.is_some() && tail.starts_with(']') {
             (None, text.len() - tail.len() + 1)
         } else {

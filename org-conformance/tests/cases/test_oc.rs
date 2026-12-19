@@ -5,7 +5,6 @@ mod inside_footnote_p {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn definition() {
         let doc = parse("[fn:1] [cite:@key]");
         let [label] = exactly(elements!(&doc, E::FootnoteDefinition { label, .. } => *label));
@@ -24,7 +23,6 @@ mod inside_footnote_p {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn inline_reference() {
         let doc = parse("[fn::[cite:@key]]");
         let [definition] =
@@ -36,7 +34,6 @@ mod inside_footnote_p {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn outside_footnote() {
         let doc = parse("[cite:@key]");
         assert!(elements!(&doc, E::FootnoteDefinition { .. }).is_empty());
@@ -49,7 +46,6 @@ mod inside_footnote_p {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn follows_text() {
         let doc = parse("[fn:1] Text.[cite:@key]");
         let [(contents, parent)] = exactly(
@@ -66,7 +62,6 @@ mod inside_footnote_p {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn before_fixed_width() {
         let doc = parse("[fn:1] [cite:@key]\n: fixed width");
         let [parent] = exactly(
@@ -84,7 +79,6 @@ mod inside_footnote_p {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn trailing_spaces() {
         let doc = parse("[fn:1] [cite:@key]  ");
         let [citation] = exactly(objects!(&doc, O::Citation { .. }));
@@ -103,7 +97,6 @@ mod inside_footnote_p {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn text_on_both_sides() {
         let doc = parse("[fn:1] See [cite:@key].");
         let [(contents, parent)] = exactly(
@@ -123,7 +116,6 @@ mod inside_footnote_p {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn inline_with_surrounding_text() {
         let doc = parse("[fn::See [cite:@key].]");
         let [definition] =
@@ -140,7 +132,6 @@ mod list_keys {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn single() {
         let doc = parse("Test [cite:@a]");
         let [key] = exactly(objects!(&doc, O::CitationReference { key, .. } => *key));
@@ -148,7 +139,6 @@ mod list_keys {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn two_occurrences() {
         let doc = parse("Test [cite:@a] [cite:@b]");
         let [first_key, second_key] =
@@ -158,7 +148,6 @@ mod list_keys {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn repeated_key() {
         let doc = parse("Test [cite:@a] [cite:@a]");
         let [first_key, second_key] =
@@ -168,7 +157,6 @@ mod list_keys {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn nonconsecutive_duplicate() {
         let doc = parse("Test [cite:@a] [cite:@b] [cite:@a]");
         let [first_key, second_key, third_key] =
@@ -179,7 +167,6 @@ mod list_keys {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn footnote_in_source_order() {
         let doc = parse("Test [cite:@a][fn:1] [cite:@c] [cite:@a]\n[fn:1] [cite:@b]");
         let [first_key, second_key, third_key, fourth_key] =
@@ -198,7 +185,6 @@ mod key_number {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn single() {
         let doc = parse("[cite:@key]");
         let [key] = exactly(objects!(&doc, O::CitationReference { key, .. } => *key));
@@ -206,7 +192,6 @@ mod key_number {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn keeps_repeated_occurrences() {
         let doc = parse("[cite:@key] [cite:@key2] [cite:@key]");
         let [first_key, second_key, third_key] =
@@ -217,7 +202,6 @@ mod key_number {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn footnote_after_body() {
         let doc = parse("[cite:@a][fn:1] [cite:@b]\n[fn:1] [cite:@c]");
         let [first_key, second_key, third_key] =
@@ -237,7 +221,6 @@ mod get_references {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn parent_is_citation() {
         let doc = parse("[cite:@a]");
         let [(key, parent)] = exactly(
@@ -254,7 +237,6 @@ mod get_references {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn two_references() {
         let doc = parse("[cite:@a;@b]");
         let [first_key, second_key] =
@@ -264,7 +246,6 @@ mod get_references {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn local_affixes() {
         let doc = parse("[cite:prefix @a suffix;@b]");
         let [
@@ -282,7 +263,6 @@ mod get_references {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn global_affixes() {
         let doc = parse("[cite:common prefix; @a ; common suffix]");
         let [(prefix, suffix)] =
@@ -294,7 +274,6 @@ mod get_references {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn second_citation_offset() {
         let doc = parse("[cite:@a] [cite:@b]");
         let [(first_key, _), (second_key, second)] = exactly(
@@ -306,7 +285,6 @@ mod get_references {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn separate_citation_children() {
         let doc = parse("[cite:@a] [cite:@a;@b]");
         let [first_contents, second_contents] =
@@ -324,7 +302,6 @@ mod key_boundaries {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn bare() {
         let doc = parse("[cite:@key]");
         let [(key, citation_reference)] = exactly(
@@ -336,7 +313,6 @@ mod key_boundaries {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn includes_local_prefix() {
         let doc = parse("[cite:prefix @key]");
         let [(key, citation_reference, prefix)] = exactly(
@@ -349,7 +325,6 @@ mod key_boundaries {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn includes_local_suffix() {
         let doc = parse("[cite:@key suffix]");
         let [(key, citation_reference, suffix)] = exactly(
@@ -362,7 +337,6 @@ mod key_boundaries {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn excludes_global_prefix() {
         let doc = parse("[cite:global ;@key]");
         let [(key, citation_reference)] = exactly(
@@ -374,7 +348,6 @@ mod key_boundaries {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn ends_at_separator() {
         let doc = parse("[cite:@key; global]");
         let [(key, citation_reference)] = exactly(
@@ -391,7 +364,6 @@ mod main_affixes {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn bare_reference() {
         let doc = parse("[cite:@key]");
         let [(prefix, suffix)] = exactly(
@@ -402,7 +374,6 @@ mod main_affixes {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn two_keys() {
         let doc = parse("[cite:@key1;@key2]");
         let [(prefix, suffix)] =
@@ -412,7 +383,6 @@ mod main_affixes {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn local_prefix() {
         let doc = parse("[cite:pre @key]");
         let [(prefix, suffix)] = exactly(
@@ -423,7 +393,6 @@ mod main_affixes {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn both_local_affixes() {
         let doc = parse("[cite:pre @key post]");
         let [(prefix, suffix)] = exactly(
@@ -434,7 +403,6 @@ mod main_affixes {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn global_and_local_prefix() {
         let doc = parse("[cite:global pre;pre @key]");
         let [prefix] = exactly(objects!(&doc, O::Citation { prefix, .. } => prefix));
@@ -447,7 +415,6 @@ mod main_affixes {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn global_and_local_suffix() {
         let doc = parse("[cite:@key post;global post]");
         let [suffix] = exactly(objects!(&doc, O::Citation { suffix, .. } => suffix));
@@ -460,7 +427,6 @@ mod main_affixes {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn both_global_affixes() {
         let doc = parse("[cite:global pre;@key1;@key2;global post]");
         let [(prefix, suffix)] =
@@ -470,7 +436,6 @@ mod main_affixes {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn multiple_prefixes() {
         let doc = parse("[cite:global pre;pre1 @key1;pre2 @key2]");
         let [(prefix, suffix)] =
@@ -484,7 +449,6 @@ mod main_affixes {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn multiple_suffixes() {
         let doc = parse("[cite:@key1 post1;@key2 post2; global post]");
         let [(prefix, suffix)] =
@@ -503,7 +467,6 @@ mod list_citations {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn single() {
         let doc = parse("Test [cite:@a]");
         let [contents] = exactly(objects!(&doc, O::Citation { contents, .. } => contents));
@@ -513,7 +476,6 @@ mod list_citations {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn two_in_paragraph() {
         let doc = parse("Test [cite:@a] [cite:@b]");
         let [first_contents, second_contents] =
@@ -527,7 +489,6 @@ mod list_citations {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn in_footnote() {
         let doc = parse("Test[fn:1]\n[fn:1] [cite:@a]");
         let [contents] = exactly(objects!(&doc, O::Citation { contents, .. } => contents));
@@ -539,7 +500,6 @@ mod list_citations {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn after_citation() {
         let doc = parse("First[cite:@a] Second[fn:1]\n[fn:1] [cite:@b]");
         let [first_contents, second_contents] =
@@ -555,7 +515,6 @@ mod list_citations {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn before_citation() {
         let doc = parse("First[fn:1] Second[cite:@a]\n[fn:1] [cite:@b]");
         let [first_contents, second_contents] =
@@ -571,7 +530,6 @@ mod list_citations {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn two_footnotes() {
         let doc = parse("Text[fn:1][fn:2]\n[fn:1] [cite:@a]\n\n[fn:2] [cite:@b]");
         let [first_contents, second_contents] =
@@ -589,7 +547,6 @@ mod list_citations {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn nested_footnote_before_citation() {
         let doc = parse("Text[fn:1]\n[fn:1] [fn:2][cite:@a]\n\n[fn:2] [cite:@b]");
         let [first_contents, second_contents] =
@@ -607,7 +564,6 @@ mod list_citations {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn nested_footnote_after_citation() {
         let doc = parse("Text[fn:1]\n[fn:1] [cite:@a][fn:2]\n\n[fn:2] [cite:@b]");
         let [first_contents, second_contents] =
@@ -625,7 +581,6 @@ mod list_citations {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn anonymous_footnote() {
         let doc = parse("Text[fn::[cite:@a]]");
         let [(contents, parent)] = exactly(
@@ -649,7 +604,6 @@ mod parse_elements {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn heading_only() {
         let doc = parse("* H");
         assert!(doc.preamble.is_none());
@@ -657,7 +611,6 @@ mod parse_elements {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn paragraph_before_heading() {
         let doc = parse("Paragraph\n* H");
         assert!(doc.preamble.is_some());
@@ -665,7 +618,6 @@ mod parse_elements {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn one_paragraph() {
         let doc = parse("s");
         let [section] = exactly(sections(&doc));
@@ -673,7 +625,6 @@ mod parse_elements {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn two_paragraphs() {
         let doc = parse("Text\n\nText");
         let [section] = exactly(sections(&doc));
@@ -686,7 +637,6 @@ mod parse_objects {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn plain_text() {
         let doc = parse("s");
         let [contents] = exactly(elements!(&doc, E::Paragraph(contents) => contents));
@@ -694,7 +644,6 @@ mod parse_objects {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn bold_after_text() {
         let doc = parse("s *b*");
         let [contents] = exactly(elements!(&doc, E::Paragraph(contents) => contents));
@@ -710,7 +659,6 @@ mod parse_objects {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn link_in_prefix_is_literal() {
         let doc = parse("[cite:[[link]] @key]");
         let [prefix] = exactly(objects!(&doc, O::CitationReference { prefix, .. } => prefix));
@@ -719,7 +667,6 @@ mod parse_objects {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn bold_in_prefix() {
         let doc = parse("[cite:*b* @key]");
         let [parent] = exactly(

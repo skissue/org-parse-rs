@@ -297,3 +297,31 @@ fn footnote_contexts_and_indented_body_after_affiliation() {
     assert_eq!(body.pre_blank, 2);
     assert_eq!(label, "é");
 }
+
+#[test]
+fn empty_script_contents_have_no_text_node() {
+    let doc = parse("a_{}");
+    let [contents] = exactly(objects!(&doc, O::Subscript(c) => c));
+    assert!(contents.is_empty());
+}
+
+#[test]
+fn extra_citation_separators_preserve_affixes_and_trailing_text() {
+    let doc = parse("[cite:;;pre; @one @x;middle;@two;more;t]");
+    let [(prefix, contents, suffix)] = exactly(objects!(&doc,
+        O::Citation { prefix, contents, suffix, .. } => (prefix, contents, suffix)));
+    assert_objects!(prefix, [O::Text(";;pre")]);
+    assert_objects!(suffix, [O::Text("t")]);
+    assert_objects!(
+        contents,
+        [
+            O::CitationReference { .. },
+            O::CitationReference { .. },
+            O::Text("more;")
+        ]
+    );
+    let [(_, first_suffix), (second_prefix, _)] = exactly(objects!(&doc,
+        O::CitationReference { prefix, suffix, .. } => (prefix, suffix)));
+    assert_objects!(first_suffix, [O::Text(" @x")]);
+    assert_objects!(second_prefix, [O::Text("middle;")]);
+}

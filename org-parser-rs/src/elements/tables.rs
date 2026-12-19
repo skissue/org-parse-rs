@@ -66,11 +66,7 @@ impl<'s> Parser<'s, '_> {
         let text = cell.trim_end_matches('|').trim_matches([' ', '\t']);
         TableCell {
             span: self.span(cell),
-            contents: if text.is_empty() {
-                Vec::new()
-            } else {
-                self.objects(text, Context::TableCell)
-            },
+            contents: self.objects(text, Context::TableCell),
         }
     }
 }

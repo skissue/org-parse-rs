@@ -66,17 +66,10 @@ impl<'s> Parser<'s, '_> {
             (key, None, value)
         };
         let value = tail.trim_matches([' ', '\t', '\n']);
-        let caption = |s: &'s str| {
-            if s.is_empty() {
-                vec![]
-            } else {
-                self.objects(s, Context::Keyword)
-            }
-        };
         match key.to_ascii_uppercase().as_str() {
             "CAPTION" => Some(Kind::Caption {
-                long: caption(value),
-                short: extra.map(caption).unwrap_or_default(),
+                long: self.objects(value, Context::Keyword),
+                short: self.objects(extra.unwrap_or_default(), Context::Keyword),
             }),
             "RESULTS" => Some(Kind::Results { hash: extra, value }),
             "NAME" | "LABEL" | "SOURCE" | "SRCNAME" | "TBLNAME" | "DATA" | "RESNAME" => {
