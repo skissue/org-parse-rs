@@ -12,12 +12,15 @@ mod time;
 
 pub use ast::*;
 use inline::Context;
-use std::ops::Range;
+use std::{collections::HashMap, ops::Range};
 pub use time::*;
 
 pub fn parse(source: &str) -> Document<'_> {
     Config::default().parse(source)
 }
+
+/// Translate a normalized link type and path, or return `None` to keep them.
+pub type LinkTranslation = fn(kind: &str, path: &str) -> Option<(String, String)>;
 
 /// Buffer settings that aren't specified in the document itself.
 #[derive(Debug)]
@@ -25,6 +28,9 @@ pub struct Config {
     pub entities: Vec<String>,
     pub builtin_entities: bool,
     pub inline_task_min_level: usize,
+    /// Defaults for bracket links, overridden by the document's `#+LINK` keywords.
+    pub link_abbreviations: HashMap<String, String>,
+    pub link_translation: Option<LinkTranslation>,
 }
 
 impl Default for Config {
@@ -33,6 +39,8 @@ impl Default for Config {
             entities: Vec::new(),
             builtin_entities: true,
             inline_task_min_level: 15,
+            link_abbreviations: HashMap::new(),
+            link_translation: None,
         }
     }
 }
@@ -43,8 +51,11 @@ impl Config {
             source,
             config: self,
             todos: Vec::new(),
+            abbreviations: HashMap::new(),
+            translation: None,
         };
         parser.read_settings();
+        parser.translation = self.link_translation;
         parser.document()
     }
 }
@@ -53,6 +64,8 @@ struct Parser<'s, 'config> {
     source: &'s str,
     config: &'config Config,
     todos: Vec<Todo<'s>>,
+    abbreviations: HashMap<&'s str, &'s str>,
+    translation: Option<LinkTranslation>,
 }
 
 impl<'s> Parser<'s, '_> {

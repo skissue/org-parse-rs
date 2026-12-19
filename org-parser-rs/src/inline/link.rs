@@ -1,6 +1,6 @@
 use super::{Context, Kind, Match, Object, Parser};
 use crate::{Link, LinkFormat, syntax::is_word};
-use std::borrow::Cow;
+use std::{borrow::Cow, fmt::Write};
 
 // Protocols registered in a fresh Org buffer.
 const PROTOCOLS: &[&str] = &[
@@ -112,6 +112,43 @@ fn decode(address: &str) -> Cow<'_, str> {
     result.into()
 }
 
+fn expand(template: &str, tag: Option<&str>) -> Option<String> {
+    // Never evaluate Lisp supplied by the document. The pure identity
+    // placeholder has the same substitution as a literal tag.
+    if let Some((before, rest)) = template.split_once("%(")
+        && let Some((function, after)) = rest.split_once(')')
+        && !function.is_empty()
+    {
+        return match function {
+            "identity" => Some(format!("{before}{}{after}", tag?)),
+            _ => None,
+        };
+    }
+    let tag = tag.unwrap_or_default();
+    let find = |marker: &[u8]| {
+        template
+            .as_bytes()
+            .windows(2)
+            .position(|p| p.eq_ignore_ascii_case(marker))
+    };
+    if let Some(i) = find(b"%s") {
+        return Some(format!("{}{tag}{}", &template[..i], &template[i + 2..]));
+    }
+    if let Some(i) = find(b"%h") {
+        let mut result = template[..i].to_owned();
+        for b in tag.bytes() {
+            if b.is_ascii_alphanumeric() || b"-._~".contains(&b) {
+                result.push(b as char);
+            } else {
+                write!(result, "%{b:02X}").unwrap();
+            }
+        }
+        result.push_str(&template[i + 2..]);
+        return Some(result);
+    }
+    Some(format!("{template}{tag}"))
+}
+
 fn file_path(path: &str) -> &str {
     if !path.starts_with("//") {
         return path;
@@ -212,36 +249,61 @@ fn plain_path_len(path: &str) -> Option<usize> {
     end
 }
 
-pub(super) fn plain(text: &str) -> Match<'_> {
-    let (scheme, path) = protocol(text)?;
-    let len = scheme.len() + 1 + plain_path_len(path)?;
-    let link = link(text[..len].into(), LinkFormat::Plain, Vec::new());
-    Some((Kind::Link(Box::new(link)), len))
-}
-
-pub(super) fn angle(text: &str) -> Match<'_> {
-    let (scheme, path) = protocol(&text[1..])?;
-    let (path, _) = path.split_once('>')?;
-    if path
-        .split('\n')
-        .skip(1)
-        .any(|s| s.trim_matches([' ', '\t']).is_empty())
-    {
-        return None;
-    }
-    let len = scheme.len() + path.len() + 3;
-    let raw = &text[1..len - 1];
-    let mut link = link(join_lines(raw, ""), LinkFormat::Angle, Vec::new());
-    link.raw = raw.into();
-    Some((Kind::Link(Box::new(link)), len))
-}
-
 impl<'s> Parser<'s, '_> {
+    fn expand_link(&self, raw: Cow<'s, str>) -> Cow<'s, str> {
+        let (name, tag) = match raw.split_once(':') {
+            Some((name, tag)) => (name, Some(tag.strip_prefix(':').unwrap_or(tag))),
+            None => (raw.as_ref(), None),
+        };
+        self.abbreviations
+            .get(name)
+            .copied()
+            .or_else(|| self.config.link_abbreviations.get(name).map(String::as_str))
+            .and_then(|template| expand(template, tag))
+            .map_or(raw, Cow::Owned)
+    }
+
+    fn finish_link(&self, mut link: Link<'s>, len: usize) -> (Kind<'s>, usize) {
+        if let Some(translate) = self.translation
+            && let Some((kind, path)) = translate(&link.kind, &link.path)
+        {
+            link.kind = kind.into();
+            link.path = path.into();
+            link.explicit_type = true;
+        }
+        (Kind::Link(Box::new(link)), len)
+    }
+
+    pub(super) fn plain_link(&self, text: &'s str) -> Match<'s> {
+        let (scheme, path) = protocol(text)?;
+        let len = scheme.len() + 1 + plain_path_len(path)?;
+        let link = link(text[..len].into(), LinkFormat::Plain, Vec::new());
+        Some(self.finish_link(link, len))
+    }
+
+    pub(super) fn angle_link(&self, text: &'s str) -> Match<'s> {
+        let (scheme, path) = protocol(&text[1..])?;
+        let (path, _) = path.split_once('>')?;
+        if path
+            .split('\n')
+            .skip(1)
+            .any(|s| s.trim_matches([' ', '\t']).is_empty())
+        {
+            return None;
+        }
+        let len = scheme.len() + path.len() + 3;
+        let raw = &text[1..len - 1];
+        let mut link = link(join_lines(raw, ""), LinkFormat::Angle, Vec::new());
+        link.raw = raw.into();
+        Some(self.finish_link(link, len))
+    }
+
     pub(super) fn bracket_link(&self, text: &'s str) -> Match<'s> {
         let (address, description) = bracket_parts(&text[2..])?;
         let len = address.len() + 4 + description.map_or(0, |s| s.len() + 2);
         let contents = description.map_or_else(Vec::new, |s| self.objects(s, Context::Link));
-        let link = link(decode(address), LinkFormat::Bracket, contents);
-        Some((Kind::Link(Box::new(link)), len))
+        let raw = self.expand_link(decode(address));
+        let link = link(raw, LinkFormat::Bracket, contents);
+        Some(self.finish_link(link, len))
     }
 }

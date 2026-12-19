@@ -555,3 +555,68 @@ fn plain_links_and_inline_babel_start_at_script_boundaries() {
     let [call] = exactly(objects!(&doc, O::InlineBabelCall(call) => call));
     assert_eq!(call.name, "f");
 }
+
+#[test]
+fn link_abbreviations_use_the_last_local_definition_in_the_whole_document() {
+    let config = Config {
+        link_abbreviations: [("Org".into(), "https://orgmode.org/".into())].into(),
+        ..Config::default()
+    };
+    let doc = config.parse(
+        "* [[Org::one]] [[Org]] [[org:two]]\n#+LINK: Org https://first/\n#+begin_quote\n#+link: Org file:second/%s::find\n#+end_quote\n#+begin_example\n#+LINK: Org https://ignored/\n#+end_example",
+    );
+    let [first, empty, lower] = exactly(objects!(&doc, O::Link(link) => link));
+    assert_eq!(first.raw, "file:second/one::find");
+    assert_eq!(first.path, "second/one");
+    assert_eq!(first.search_option.as_deref(), Some("find"));
+    assert_eq!(empty.path, "second/");
+    assert_eq!(lower.kind, "fuzzy");
+    assert_eq!(lower.path, "org:two");
+}
+
+#[test]
+fn abbreviation_placeholders_expand_once_after_link_unescaping() {
+    let doc = parse(concat!(
+        "#+LINK: \"Web search\" https://s/?q=%H\n#+LINK: file https://x/%h/%s/%s\n",
+        "[[Web search:café \n a/b\\]~]] [[file:two words]] file:hi <file:hi>",
+    ));
+    let [query, bracket, plain, angle] = exactly(objects!(&doc, O::Link(link) => link));
+    assert_eq!(query.path, "//s/?q=caf%C3%A9%20a%2Fb%5D~");
+    assert_eq!(bracket.path, "//x/%h/two words/%s");
+    assert_eq!(plain.kind, "file");
+    assert_eq!(angle.kind, "file");
+}
+
+#[test]
+fn unknown_abbreviation_functions_leave_the_original_address() {
+    let doc = parse(
+        "#+LINK: z https://x/%(unknown_placeholder)\n#+LINK: i https://x/%(identity)\n[[z:a]] [[i:a]]",
+    );
+    let [unknown, identity] = exactly(objects!(&doc, O::Link(link) => link));
+    assert_eq!(unknown.kind, "fuzzy");
+    assert_eq!(unknown.raw, "z:a");
+    assert_eq!(identity.raw, "https://x/a");
+}
+
+fn parse_with_translation(source: &str) -> Document<'_> {
+    Config {
+        link_translation: Some(|kind, _| Some((kind.into(), "127.0.0.1".into()))),
+        ..Config::default()
+    }
+    .parse(source)
+}
+
+#[test]
+fn translation_changes_the_path_after_file_normalization() {
+    let doc = parse_with_translation("[[./x::find]] file+sys:///tmp/y <https://somewhere>");
+    let [bracket, plain, angle] = exactly(objects!(&doc, O::Link(link) => link));
+    assert_eq!(bracket.raw, "./x::find");
+    assert_eq!(bracket.search_option.as_deref(), Some("find"));
+    assert!(bracket.explicit_type);
+    assert_eq!(bracket.path, "127.0.0.1");
+    assert_eq!(plain.kind, "file");
+    assert_eq!(plain.application.as_deref(), Some("sys"));
+    assert_eq!(plain.path, "127.0.0.1");
+    assert_eq!(angle.raw, "https://somewhere");
+    assert_eq!(angle.path, "127.0.0.1");
+}

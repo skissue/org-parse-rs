@@ -118,7 +118,6 @@ mod link_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn expands_abbreviation() {
         let doc = parse_with("[[Org:worg]]", Setup::Abbreviation);
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -126,7 +125,6 @@ mod link_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn translates_path() {
         let doc = parse_with("[[https://orgmode.org]]", Setup::Translation);
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -213,7 +211,6 @@ mod link_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn document_abbreviation() {
         let doc = parse("#+LINK: orgmode https://www.orgmode.org/\n[[orgmode:#docs]]");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -221,7 +218,6 @@ mod link_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn quoted_abbreviation_name() {
         let doc = parse(
             "#+LINK: \"Nu Html Checker\" https://validator.w3.org/nu/?doc=%h\n              [[Nu Html Checker:test]]",
@@ -231,7 +227,6 @@ mod link_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn abbreviation_in_heading() {
         let doc = parse("#+LINK: orgmode https://www.orgmode.org/\n* H [[orgmode:#docs]]");
         let [(link, parent)] = exactly(

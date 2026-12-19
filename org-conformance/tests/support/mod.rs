@@ -34,7 +34,15 @@ pub fn parse_with(input: &str, setup: Setup) -> Document<'_> {
         }
         Setup::InlineTask3 => config.inline_task_min_level = 3,
         Setup::InlineTask4 => config.inline_task_min_level = 4,
-        _ => {}
+        Setup::Abbreviation => {
+            config
+                .link_abbreviations
+                .insert("Org".into(), "https://orgmode.org/".into());
+        }
+        Setup::Translation => {
+            config.link_translation = Some(|kind, _| Some((kind.into(), "127.0.0.1".into())));
+        }
+        Setup::Radio | Setup::RadioLimit9 => {}
     }
     config.parse(input)
 }

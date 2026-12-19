@@ -10,6 +10,23 @@ fn todo_key(key: &str) -> bool {
         .any(|k| key.eq_ignore_ascii_case(k))
 }
 
+fn abbreviation(value: &str) -> Option<(&str, &str)> {
+    if let Some(quoted) = value.strip_prefix('"') {
+        for (i, _) in quoted.rmatch_indices('"') {
+            let name = &quoted[..i];
+            let tail = &quoted[i + 1..];
+            if name.chars().nth(1).is_some()
+                && !name.ends_with('\\')
+                && tail.starts_with([' ', '\t'])
+            {
+                return Some((name, tail.trim_start_matches([' ', '\t'])));
+            }
+        }
+    }
+    let (name, template) = value.split_once([' ', '\t'])?;
+    Some((name, template.trim_start_matches([' ', '\t'])))
+}
+
 fn level(line: &str) -> Option<NonZeroUsize> {
     let rest = line.trim_start_matches('*');
     if !rest.starts_with(' ') {
@@ -60,7 +77,9 @@ impl<'s> Parser<'s, '_> {
                 }
                 candidate = false;
                 start = end + line.len();
-            } else if keyword(line).is_some_and(|(key, _)| todo_key(key)) {
+            } else if keyword(line)
+                .is_some_and(|(key, _)| todo_key(key) || key.eq_ignore_ascii_case("LINK"))
+            {
                 candidate = true;
             }
             end += line.len();
@@ -83,6 +102,11 @@ impl<'s> Parser<'s, '_> {
         use ElementKind as E;
         for element in elements {
             match &element.kind {
+                E::Keyword { key, value } if key == "LINK" => {
+                    if let Some((name, template)) = abbreviation(value) {
+                        self.abbreviations.insert(name, template);
+                    }
+                }
                 E::Keyword { key, value } if todo_key(key) => {
                     let mut done = false;
                     let mut words = value.split_ascii_whitespace().peekable();

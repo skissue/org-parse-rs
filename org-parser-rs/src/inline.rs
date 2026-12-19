@@ -96,7 +96,7 @@ impl<'s> Parser<'s, '_> {
                 if matches!(context, Context::Link | Context::CitationAffix) {
                     return None;
                 }
-                link::plain(rest)
+                self.plain_link(rest)
             }
             '{' => macro_call(rest),
             '@' => export_snippet(rest),
@@ -132,7 +132,7 @@ impl<'s> Parser<'s, '_> {
                     if ch == '[' && context != Context::TableCell {
                         statistics_cookie(rest)
                     } else if ch == '<' && context != Context::CitationAffix {
-                        link::angle(rest)
+                        self.angle_link(rest)
                     } else {
                         None
                     }
