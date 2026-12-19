@@ -770,3 +770,70 @@ fn tags_need_nonempty_groups_of_org_tag_characters() {
     assert_eq!(b.heading.tags, ["", ""]);
     assert_eq!(c.heading.tags, ["one", "", "two"]);
 }
+
+#[test]
+fn a_radio_match_can_interrupt_an_opener_but_not_a_recognized_link() {
+    let doc = parse(concat!(
+        "<<<https>>> <<<cite>>> <<<fn>>> <<<foo>>>\n",
+        "<https://a> [cite:@x] [fn:foo] [[fn:foo]] <file:foo> [cite/abc:@y]",
+    ));
+    let links = objects!(&doc, O::Link(link) => (link.kind.as_ref(), link.path.as_ref()));
+    assert_eq!(
+        links,
+        [
+            ("radio", "https"),
+            ("radio", "cite"),
+            ("radio", "fn"),
+            ("radio", "foo"),
+            ("fuzzy", "fn:foo"),
+            ("file", "foo"),
+            ("radio", "cite"),
+        ]
+    );
+    assert!(objects!(&doc, O::Citation { .. } | O::FootnoteReference { .. }).is_empty());
+}
+
+#[test]
+fn a_radio_match_in_the_application_can_interrupt_a_plain_file_link() {
+    let doc = parse("<<<sys>>> file+sys:xx <file+sys:xx> [[file+sys:xx]]");
+    let [radio, angle, bracket] = exactly(objects!(&doc, O::Link(link) => link));
+    assert_eq!(radio.kind, "radio");
+    assert_eq!(radio.path, "sys");
+    assert_eq!(angle.format, LinkFormat::Angle);
+    assert_eq!(bracket.format, LinkFormat::Bracket);
+    assert_eq!(angle.application.as_deref(), Some("sys"));
+    assert_eq!(bracket.application.as_deref(), Some("sys"));
+}
+
+#[test]
+fn a_radio_match_interrupts_percent_cookie_and_diary_openers() {
+    let doc = parse("<<<%>>> [%] <%%(foo)>");
+    let paths = objects!(&doc, O::Link(link) => link.path.as_ref());
+    assert_eq!(paths, ["%", "%", "%"]);
+    assert!(objects!(&doc, O::StatisticsCookie(_) | O::Timestamp(_)).is_empty());
+}
+
+#[test]
+fn the_radio_limit_allows_one_character_of_lookahead() {
+    let doc = parse("<<<{{name>>> <<<12>>> <<<_>>>\n{{{name}}} [/12] [12%] \\_  ");
+    let paths = objects!(&doc, O::Link(link) => link.path.as_ref());
+    assert_eq!(paths, ["{{name", "12", "_"]);
+    let [cookie] = exactly(objects!(&doc, O::StatisticsCookie(value) => *value));
+    assert_eq!(cookie, "[12%]");
+}
+
+#[test]
+fn repeated_emphasis_can_enclose_a_radio_link_with_its_own_emphasis() {
+    let doc = parse("<<<*x*>>> **x**");
+    let [(link, parent)] = exactly(nodes!(&doc,
+        (Node::Object(Object { kind: O::Link(link), .. }), parent) => (link, parent)));
+    assert!(matches!(
+        parent,
+        Node::Object(Object {
+            kind: O::Bold(_),
+            ..
+        })
+    ));
+    assert_eq!(link.path, "*x*");
+    assert_objects!(link.contents, [O::Bold(_)]);
+}

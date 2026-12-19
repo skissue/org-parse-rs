@@ -23,13 +23,20 @@ impl<'s> Parser<'s, '_> {
     pub(crate) fn objects(&self, text: &'s str, context: Context) -> Vec<Object<'s>> {
         let mut objects = Vec::new();
         let mut start = 0;
+        let mut radio = match context {
+            Context::Standard | Context::Title | Context::TableCell | Context::Keyword => {
+                self.next_radio(text, 0)
+            }
+            Context::Link | Context::RadioTarget | Context::CitationAffix => None,
+        };
         for (i, ch) in text.char_indices() {
             if i < start {
                 continue;
             }
             let rest = &text[i..];
             let prev = text[..i].chars().next_back();
-            let Some((kind, len)) = self.object_at(rest, prev, ch, context) else {
+            let next = radio.map(|(at, path)| (at - i, path));
+            let Some((kind, len)) = self.object_at(rest, prev, ch, context, next) else {
                 continue;
             };
             if i > start {
@@ -42,6 +49,9 @@ impl<'s> Parser<'s, '_> {
                 tail.len() - tail.trim_start_matches([' ', '\t']).len()
             };
             start = i + len + post_blank;
+            if radio.is_some_and(|(at, _)| at < start) {
+                radio = self.next_radio(text, start);
+            }
             objects.push(Object {
                 span: self.span(&text[i..start]),
                 post_blank,
@@ -68,21 +78,20 @@ impl<'s> Parser<'s, '_> {
         prev: Option<char>,
         ch: char,
         context: Context,
+        radio: Option<(usize, &'s str)>,
     ) -> Match<'s> {
         if ch == '$'
             && let Some(fragment) = tex::dollar(rest, prev)
         {
             return Some(fragment);
         }
-        if !self.radio_targets.is_empty()
-            && matches!(
-                context,
-                Context::Standard | Context::Title | Context::TableCell | Context::Keyword
-            )
-            && let Some(link) = self.radio_link(rest, prev, ch)
-        {
-            return Some(link);
-        }
+        // An opener can look one character into a radio match. Once it
+        // fits, its body can extend through the match, e.g. *word*.
+        let opener = match radio {
+            Some((0, path)) => return Some(self.radio_link(path)),
+            Some((offset, path)) => &rest[..offset + path.chars().next().unwrap().len_utf8()],
+            None => rest,
+        };
         match ch {
             '*' | '/' | '+' | '~' | '=' => self.emphasis(rest, prev, ch),
             '_' => self
@@ -90,6 +99,7 @@ impl<'s> Parser<'s, '_> {
                 .or_else(|| self.script(rest, prev)),
             // Only '_' can also reach the script parser via the emphasis lexer.
             '^' if !rest.starts_with("^\\") => self.script(rest, prev),
+            '\\' if opener == "\\_" => None,
             '\\' if rest.starts_with("\\\\")
                 && matches!(context, Context::Standard | Context::Keyword)
                 && prev != Some('\\') =>
@@ -111,9 +121,9 @@ impl<'s> Parser<'s, '_> {
                 if matches!(context, Context::Link | Context::CitationAffix) {
                     return None;
                 }
-                self.plain_link(rest)
+                self.plain_link(rest, opener)
             }
-            '{' => macro_call(rest),
+            '{' if opener.starts_with("{{{") => macro_call(rest),
             '@' => export_snippet(rest),
             '[' if context == Context::Link => statistics_cookie(rest),
             _ if context == Context::Link => None,
@@ -130,14 +140,19 @@ impl<'s> Parser<'s, '_> {
                     Some((Kind::Target(value), value.len() + 4))
                 }
             }
-            '[' if context != Context::CitationAffix && rest.starts_with("[c") => {
+            '[' if context != Context::CitationAffix
+                && opener.starts_with("[c")
+                && opener.len() >= "[cite:".len() =>
+            {
                 self.citation(rest)
             }
             '[' if !matches!(context, Context::Keyword | Context::CitationAffix)
-                && rest.starts_with("[f") =>
+                && opener.starts_with("[f")
+                && opener.len() >= "[fn:".len() =>
             {
                 self.footnote_reference(rest)
             }
+            '<' if opener == "<%" => None,
             '[' | '<' => crate::time::timestamp(rest)
                 .map(|ts| {
                     let len = ts.raw.len();
@@ -145,8 +160,12 @@ impl<'s> Parser<'s, '_> {
                 })
                 .or_else(|| {
                     if ch == '[' && context != Context::TableCell {
-                        statistics_cookie(rest)
-                    } else if ch == '<' && context != Context::CitationAffix {
+                        if rest.starts_with("[%") || rest.starts_with("[/") {
+                            statistics_cookie(opener)
+                        } else {
+                            statistics_cookie(rest)
+                        }
+                    } else if ch == '<' && context != Context::CitationAffix && opener.len() > 2 {
                         self.angle_link(rest)
                     } else {
                         None
@@ -189,6 +208,7 @@ impl<'s> Parser<'s, '_> {
             && !body.is_empty()
             && !body.starts_with(is_space)
             && !body.ends_with(is_space)
+            && self.radio_at(value, marker).is_none()
         {
             value = body;
             depth += 1;

@@ -316,14 +316,25 @@ impl<'s> Parser<'s, '_> {
         (Kind::Link(Box::new(link)), len)
     }
 
-    pub(super) fn radio_link(&self, text: &'s str, prev: Option<char>, ch: char) -> Match<'s> {
-        if !prev.is_none_or(radio_boundary) {
+    pub(super) fn next_radio(&self, text: &'s str, start: usize) -> Option<(usize, &'s str)> {
+        if self.radio_targets.is_empty() {
             return None;
         }
+        text[start..].char_indices().find_map(|(offset, ch)| {
+            let at = start + offset;
+            if !text[..at].chars().next_back().is_none_or(radio_boundary) {
+                return None;
+            }
+            self.radio_at(&text[at..], ch).map(|path| (at, path))
+        })
+    }
+
+    pub(super) fn radio_at(&self, text: &'s str, ch: char) -> Option<&'s str> {
         let targets = self.radio_targets.get(&case_fold(ch))?;
-        let path = targets
-            .iter()
-            .find_map(|target| radio_match(text, target))?;
+        targets.iter().find_map(|target| radio_match(text, target))
+    }
+
+    pub(super) fn radio_link(&self, path: &'s str) -> (Kind<'s>, usize) {
         let link = Link {
             format: LinkFormat::Plain,
             kind: "radio".into(),
@@ -334,12 +345,13 @@ impl<'s> Parser<'s, '_> {
             search_option: None,
             contents: self.objects(path, Context::Link),
         };
-        Some(self.finish_link(link, path.len()))
+        self.finish_link(link, path.len())
     }
 
-    pub(super) fn plain_link(&self, text: &'s str) -> Match<'s> {
-        let (scheme, path) = protocol(text)?;
-        let len = scheme.len() + 1 + plain_path_len(path)?;
+    pub(super) fn plain_link(&self, text: &'s str, opener: &str) -> Match<'s> {
+        let (scheme, _) = protocol(opener)?;
+        let start = scheme.len() + 1;
+        let len = start + plain_path_len(&text[start..])?;
         let link = link(text[..len].into(), LinkFormat::Plain, Vec::new());
         Some(self.finish_link(link, len))
     }
