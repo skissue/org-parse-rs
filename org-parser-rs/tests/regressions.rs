@@ -598,6 +598,83 @@ fn unknown_abbreviation_functions_leave_the_original_address() {
     assert_eq!(identity.raw, "https://x/a");
 }
 
+#[test]
+fn a_failed_abbreviation_removes_equal_templates_for_later_links() {
+    let doc = parse(concat!(
+        "#+LINK: i file:good/%s::here\n#+LINK: i https://x/%(identity)\n",
+        "#+LINK: i https://x/%(identity)\n[[i:]] [[i:b]] [[i]] [[i::c][desc]]",
+    ));
+    let [empty, before, failed, after] = exactly(objects!(&doc, O::Link(link) => link));
+    assert_eq!(empty.raw, "https://x/");
+    assert_eq!(before.raw, "https://x/b");
+    assert_eq!(failed.kind, "fuzzy");
+    assert_eq!(failed.raw, "i");
+    assert_eq!(after.kind, "file");
+    assert_eq!(after.path, "good/c");
+    assert_eq!(after.search_option.as_deref(), Some("here"));
+    assert_objects!(after.contents, [O::Text("desc")]);
+}
+
+#[test]
+fn abbreviation_failures_follow_body_order_even_across_paragraph_lookahead() {
+    let doc = parse(concat!(
+        "#+LINK: i file:good/%s\n#+LINK: i https://x/%(identity)\n",
+        "* [[i:h]]\n[[i:b]]\n- *[[i]]* :: [[i:a]]\n** [[i:sub]]\n[[i:last]]",
+    ));
+    let paths = objects!(&doc, O::Link(link) => link.path.as_ref());
+    assert_eq!(
+        paths,
+        ["good/h", "//x/b", "i", "good/a", "good/sub", "good/last"]
+    );
+}
+
+#[test]
+fn abbreviation_failures_in_titles_only_affect_later_titles() {
+    let doc = parse(concat!(
+        "#+LINK: i file:good/%s\n#+LINK: i https://x/%(identity)\n",
+        "* [[i]]\n[[i:b]]\n** [[i:title]]\n[[i:a]]",
+    ));
+    let paths = objects!(&doc, O::Link(link) => link.path.as_ref());
+    assert_eq!(paths, ["i", "//x/b", "good/title", "//x/a"]);
+}
+
+#[test]
+fn orphaned_captions_still_attempt_abbreviation_expansion() {
+    let doc = parse(concat!(
+        "#+LINK: i file:good/%s\n#+LINK: i https://x/%(identity)\n",
+        "[[i:b]]\n#+caption: [[i]]\n\n[[i:a]]",
+    ));
+    let paths = objects!(&doc, O::Link(link) => link.path.as_ref());
+    assert_eq!(paths, ["//x/b", "good/a"]);
+}
+
+#[test]
+fn an_abbreviation_can_fail_inside_radio_target_markup() {
+    let doc = parse(concat!(
+        "#+LINK: i file:good/%s\n#+LINK: i https://bad/%(identity)\n",
+        "<<<*[[i]]*>>> [[i:m]]",
+    ));
+    let paths = objects!(&doc, O::Link(link) => link.path.as_ref());
+    assert_eq!(paths, ["i", "good/m"]);
+}
+
+#[test]
+fn a_disabled_local_abbreviation_exposes_the_configured_default_before_translation() {
+    let mut config = Config::default();
+    config
+        .link_abbreviations
+        .insert("i".into(), "file:good/%s".into());
+    config.link_translation = Some(|kind, path| {
+        (kind == "file").then(|| ("https".into(), format!("//example.org/{path}")))
+    });
+    let doc = config.parse("#+LINK: i %(unknown)\n[[i:b]] [[i:a]]");
+    let [failed, after] = exactly(objects!(&doc, O::Link(link) => link));
+    assert_eq!(failed.raw, "i:b");
+    assert_eq!(after.raw, "file:good/a");
+    assert_eq!(after.kind, "https");
+    assert_eq!(after.path, "//example.org/good/a");
+}
+
 fn parse_with_translation(source: &str) -> Document<'_> {
     Config {
         link_translation: Some(|kind, _| Some((kind.into(), "127.0.0.1".into()))),

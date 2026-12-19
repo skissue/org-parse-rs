@@ -289,31 +289,41 @@ fn radio_match<'s>(text: &'s str, target: &str) -> Option<&'s str> {
 }
 
 impl<'s> Parser<'s, '_> {
-    fn expand_link(&self, raw: Cow<'s, str>) -> Cow<'s, str> {
+    fn expand_link(&mut self, raw: &str) -> Option<String> {
         let (name, tag) = match raw.split_once(':') {
             Some((name, tag)) => (name, Some(tag.strip_prefix(':').unwrap_or(tag))),
-            None => (raw.as_ref(), None),
+            None => (raw, None),
         };
-        self.abbreviations
-            .get(name)
-            .copied()
-            .or_else(|| self.config.link_abbreviations.get(name).map(String::as_str))
-            .and_then(|template| expand(template, tag))
-            .map_or(raw, Cow::Owned)
+        let templates = self.abbreviations.get_mut(name)?;
+        let template = *templates.last()?;
+        let result = expand(template, tag);
+        if result.is_none() {
+            // Org removes every equal definition, without retrying this link.
+            templates.retain(|&other| other != template);
+        }
+        result
     }
 
-    fn finish_link(&self, mut link: Link<'s>, len: usize) -> (Kind<'s>, usize) {
-        if let Some(translate) = self.translation
-            && let Some((kind, path)) = translate(&link.kind, &link.path)
+    pub(crate) fn resolve_link(&mut self, target: &mut Link<'s>) {
+        if target.format == LinkFormat::Bracket
+            && let Some(raw) = self.expand_link(&target.raw)
         {
-            if link.kind == "radio" {
-                link.raw = path.clone().into();
-            }
-            link.kind = kind.into();
-            link.path = path.into();
-            link.explicit_type = true;
+            *target = link(
+                raw.into(),
+                target.format,
+                std::mem::take(&mut target.contents),
+            );
         }
-        (Kind::Link(Box::new(link)), len)
+        if let Some(translate) = self.config.link_translation
+            && let Some((kind, path)) = translate(&target.kind, &target.path)
+        {
+            if target.kind == "radio" {
+                target.raw = path.clone().into();
+            }
+            target.kind = kind.into();
+            target.path = path.into();
+            target.explicit_type = true;
+        }
     }
 
     pub(super) fn next_radio(&self, text: &'s str, start: usize) -> Option<(usize, &'s str)> {
@@ -345,7 +355,7 @@ impl<'s> Parser<'s, '_> {
             search_option: None,
             contents: self.objects(path, Context::Link),
         };
-        self.finish_link(link, path.len())
+        (Kind::Link(Box::new(link)), path.len())
     }
 
     pub(super) fn plain_link(&self, text: &'s str, opener: &str) -> Match<'s> {
@@ -353,7 +363,7 @@ impl<'s> Parser<'s, '_> {
         let start = scheme.len() + 1;
         let len = start + plain_path_len(&text[start..])?;
         let link = link(text[..len].into(), LinkFormat::Plain, Vec::new());
-        Some(self.finish_link(link, len))
+        Some((Kind::Link(Box::new(link)), len))
     }
 
     pub(super) fn angle_link(&self, text: &'s str) -> Match<'s> {
@@ -370,15 +380,14 @@ impl<'s> Parser<'s, '_> {
         let raw = &text[1..len - 1];
         let mut link = link(join_lines(raw, ""), LinkFormat::Angle, Vec::new());
         link.raw = raw.into();
-        Some(self.finish_link(link, len))
+        Some((Kind::Link(Box::new(link)), len))
     }
 
     pub(super) fn bracket_link(&self, text: &'s str) -> Match<'s> {
         let (address, description) = bracket_parts(&text[2..])?;
         let len = address.len() + 4 + description.map_or(0, |s| s.len() + 2);
         let contents = description.map_or_else(Vec::new, |s| self.objects(s, Context::Link));
-        let raw = self.expand_link(decode(address));
-        let link = link(raw, LinkFormat::Bracket, contents);
-        Some(self.finish_link(link, len))
+        let link = link(decode(address), LinkFormat::Bracket, contents);
+        Some((Kind::Link(Box::new(link)), len))
     }
 }

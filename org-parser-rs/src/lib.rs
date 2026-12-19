@@ -51,23 +51,24 @@ impl Config {
             source,
             config: self,
             todos: Vec::new(),
-            abbreviations: HashMap::new(),
+            abbreviations: self
+                .link_abbreviations
+                .iter()
+                .map(|(name, template)| (name.as_str(), vec![template.as_str()]))
+                .collect(),
             radio_targets: HashMap::new(),
-            translation: None,
         };
         parser.read_settings();
-        parser.translation = self.link_translation;
         parser.document()
     }
 }
 
-struct Parser<'s, 'config> {
+struct Parser<'s: 'config, 'config> {
     source: &'s str,
     config: &'config Config,
     todos: Vec<Todo<'s>>,
-    abbreviations: HashMap<&'s str, &'s str>,
+    abbreviations: HashMap<&'config str, Vec<&'config str>>,
     radio_targets: HashMap<char, Vec<&'s str>>,
-    translation: Option<LinkTranslation>,
 }
 
 impl<'s> Parser<'s, '_> {

@@ -4,7 +4,7 @@ use crate::{
     AffiliatedKind, Context, Document, Element, ElementKind, Heading, Headline, Object, ObjectKind,
     Parser, RowKind, Section, Table, Todo, skip_blank,
 };
-use std::{cmp::Reverse, iter::Peekable, num::NonZeroUsize};
+use std::{cmp::Reverse, collections::VecDeque, iter::Peekable, num::NonZeroUsize};
 
 fn todo_key(key: &str) -> bool {
     ["TODO", "SEQ_TODO", "TYP_TODO"]
@@ -59,30 +59,11 @@ fn priority(text: &str) -> (Option<usize>, &str) {
     (None, text)
 }
 
-// Look only in accepted objects: a literal block, a discarded caption, or
-// a citation affix can contain the same delimiters without defining a link.
-fn collect_targets<'s>(objects: &[Object<'s>], targets: &mut Vec<&'s str>) {
-    use ObjectKind as O;
-    let mut pending = vec![objects];
-    while let Some(objects) = pending.pop() {
-        for object in objects {
-            match &object.kind {
-                O::RadioTarget { value, .. } => targets.push(value),
-                O::Bold(children)
-                | O::Italic(children)
-                | O::StrikeThrough(children)
-                | O::Underline(children)
-                | O::Subscript(children)
-                | O::Superscript(children)
-                | O::FootnoteReference {
-                    definition: Some(children),
-                    ..
-                } => pending.push(children),
-                O::Link(link) => pending.push(&link.contents),
-                _ => {}
-            }
-        }
-    }
+// Discovery records radio targets. Resolution defers headline and inline
+// task titles until all body links have used the abbreviation table.
+enum Pass<'a, 'tree, 's> {
+    Settings(&'a mut Vec<&'s str>),
+    Links(&'a mut VecDeque<&'tree mut [Object<'s>]>),
 }
 
 impl<'s> Parser<'s, '_> {
@@ -101,15 +82,16 @@ impl<'s> Parser<'s, '_> {
                 } else {
                     Position::Heading
                 };
-                if candidate && let Some(section) = self.section(&self.source[start..end], position)
+                if candidate
+                    && let Some(mut section) = self.section(&self.source[start..end], position)
                 {
-                    self.collect_settings(&section.elements, &mut targets);
+                    self.visit_elements(&mut section.elements, &mut Pass::Settings(&mut targets));
                 }
                 if let Some(level) = level
                     && line.contains("<<<")
                 {
-                    let heading = self.heading(line.trim_end_matches('\n'), level);
-                    collect_targets(&heading.title, &mut targets);
+                    let mut heading = self.heading(line.trim_end_matches('\n'), level);
+                    self.visit_objects(&mut heading.title, &mut Pass::Settings(&mut targets));
                 }
                 candidate = false;
                 start = end + line.len();
@@ -144,19 +126,85 @@ impl<'s> Parser<'s, '_> {
         }
     }
 
-    fn collect_settings(&mut self, elements: &[Element<'s>], targets: &mut Vec<&'s str>) {
+    fn visit_objects(&mut self, objects: &mut [Object<'s>], pass: &mut Pass<'_, '_, 's>) {
+        use ObjectKind as O;
+        let mut pending: Vec<_> = objects.iter_mut().rev().collect();
+        while let Some(object) = pending.pop() {
+            match &mut object.kind {
+                O::RadioTarget { value, contents } => match pass {
+                    Pass::Settings(targets) => targets.push(value),
+                    Pass::Links(_) => pending.extend(contents.iter_mut().rev()),
+                },
+                O::Bold(children)
+                | O::Italic(children)
+                | O::StrikeThrough(children)
+                | O::Underline(children)
+                | O::Subscript(children)
+                | O::Superscript(children)
+                | O::FootnoteReference {
+                    definition: Some(children),
+                    ..
+                } => {
+                    pending.extend(children.iter_mut().rev());
+                }
+                O::Link(link) => {
+                    if matches!(pass, Pass::Links(_)) {
+                        self.resolve_link(link);
+                    }
+                    pending.extend(link.contents.iter_mut().rev());
+                }
+                // Citation affixes don't define radio targets. Org parses
+                // both common affixes before the individual references.
+                O::Citation {
+                    prefix,
+                    suffix,
+                    contents,
+                    ..
+                } if matches!(pass, Pass::Links(_)) => {
+                    pending.extend(contents.iter_mut().rev());
+                    pending.extend(suffix.iter_mut().rev());
+                    pending.extend(prefix.iter_mut().rev());
+                }
+                O::CitationReference { prefix, suffix, .. } => {
+                    pending.extend(suffix.iter_mut().rev());
+                    pending.extend(prefix.iter_mut().rev());
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn visit_elements<'tree>(
+        &mut self,
+        elements: &'tree mut [Element<'s>],
+        pass: &mut Pass<'_, 'tree, 's>,
+    ) {
         use ElementKind as E;
         for element in elements {
-            for keyword in &element.affiliated {
-                if let AffiliatedKind::Caption { long, short } = &keyword.kind {
-                    collect_targets(long, targets);
-                    collect_targets(short, targets);
+            for keyword in &mut element.affiliated {
+                if let AffiliatedKind::Caption { long, short } = &mut keyword.kind {
+                    self.visit_objects(short, pass);
+                    self.visit_objects(long, pass);
                 }
             }
-            match &element.kind {
+            match &mut element.kind {
+                E::Keyword { key, .. } if matches!(pass, Pass::Links(_)) => {
+                    // Org parses caption objects even when it subsequently
+                    // discards the affiliation because there is no element.
+                    if key.starts_with("CAPTION")
+                        && let Some(AffiliatedKind::Caption {
+                            mut short,
+                            mut long,
+                        }) =
+                            self.affiliation(crate::first_line(&self.source[element.span.start..]))
+                    {
+                        self.visit_objects(&mut short, pass);
+                        self.visit_objects(&mut long, pass);
+                    }
+                }
                 E::Keyword { key, value } if key == "LINK" => {
                     if let Some((name, template)) = abbreviation(value) {
-                        self.abbreviations.insert(name, template);
+                        self.abbreviations.entry(name).or_default().push(template);
                     }
                 }
                 E::Keyword { key, value } if todo_key(key) => {
@@ -178,28 +226,31 @@ impl<'s> Parser<'s, '_> {
                 | E::Drawer { body, .. }
                 | E::FootnoteDefinition { body, .. }
                 | E::DynamicBlock { body, .. }
-                | E::SpecialBlock { body, .. } => self.collect_settings(&body.elements, targets),
+                | E::SpecialBlock { body, .. } => self.visit_elements(&mut body.elements, pass),
                 E::InlineTask { heading, body } => {
-                    collect_targets(&heading.title, targets);
+                    match pass {
+                        Pass::Settings(_) => self.visit_objects(&mut heading.title, pass),
+                        Pass::Links(titles) => titles.push_back(&mut heading.title),
+                    }
                     if let Some(body) = body {
-                        self.collect_settings(&body.elements, targets);
+                        self.visit_elements(&mut body.elements, pass);
                     }
                 }
                 E::PlainList { items, .. } => {
                     for item in items {
-                        collect_targets(&item.tag, targets);
-                        self.collect_settings(&item.body.elements, targets);
+                        self.visit_objects(&mut item.tag, pass);
+                        self.visit_elements(&mut item.body.elements, pass);
                     }
                 }
-                E::Paragraph(objects) | E::VerseBlock(objects) => collect_targets(objects, targets),
+                E::Paragraph(objects) | E::VerseBlock(objects) => self.visit_objects(objects, pass),
                 E::Table {
                     contents: Table::Org(rows),
                     ..
                 } => {
                     for row in rows {
-                        if let RowKind::Standard(cells) = &row.kind {
+                        if let RowKind::Standard(cells) = &mut row.kind {
                             for cell in cells {
-                                collect_targets(&cell.contents, targets);
+                                self.visit_objects(&mut cell.contents, pass);
                             }
                         }
                     }
@@ -213,7 +264,7 @@ impl<'s> Parser<'s, '_> {
         level(line).filter(|n| n.get() < self.config.inline_task_min_level)
     }
 
-    pub(super) fn document(&self) -> Document<'s> {
+    pub(super) fn document(&mut self) -> Document<'s> {
         let mut outline = self
             .source
             .split_inclusive('\n')
@@ -222,11 +273,31 @@ impl<'s> Parser<'s, '_> {
         let end = outline
             .peek()
             .map_or(self.source.len(), |&(start, _)| start);
-        Document {
+        let mut doc = Document {
             source: self.source,
             preamble: self.section(&self.source[..end], Position::Preamble),
             headings: self.headlines(&mut outline, 0),
+        };
+        // Lookahead can parse a list before its preceding paragraph. Only
+        // commit stateful link effects in Org's order on the finished tree.
+        if !self.abbreviations.is_empty() || self.config.link_translation.is_some() {
+            let mut titles = VecDeque::new();
+            if let Some(section) = &mut doc.preamble {
+                self.visit_elements(&mut section.elements, &mut Pass::Links(&mut titles));
+            }
+            let mut headings: Vec<_> = doc.headings.iter_mut().rev().collect();
+            while let Some(headline) = headings.pop() {
+                titles.push_back(&mut headline.heading.title);
+                if let Some(section) = &mut headline.section {
+                    self.visit_elements(&mut section.elements, &mut Pass::Links(&mut titles));
+                }
+                headings.extend(headline.children.iter_mut().rev());
+            }
+            while let Some(title) = titles.pop_front() {
+                self.visit_objects(title, &mut Pass::Links(&mut titles));
+            }
         }
+        doc
     }
 
     fn headlines(
