@@ -120,7 +120,6 @@ mod plain_link_re {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn parenthesized_url() {
         let doc = parse("(https://example.com)");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -129,7 +128,6 @@ mod plain_link_re {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn balanced_pair_at_end() {
         let doc = parse("(Some text https://example.com/qwe())");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -138,7 +136,6 @@ mod plain_link_re {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn doi_with_parentheses() {
         let doc = parse("https://doi.org/10.1016/0160-791x(79)90023-x");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -147,7 +144,6 @@ mod plain_link_re {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn relative_file() {
         let doc = parse("The file:aa link");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -156,7 +152,6 @@ mod plain_link_re {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn parenthesized_file() {
         let doc = parse("The file:a(b)c link");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -165,7 +160,6 @@ mod plain_link_re {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn empty_pair() {
         let doc = parse("The file:a() link");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -174,7 +168,6 @@ mod plain_link_re {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn nested_pairs() {
         let doc = parse("The file:aa((a)) link");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -183,7 +176,6 @@ mod plain_link_re {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn nested_empty_pairs() {
         let doc = parse("The file:aa(()) link");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -192,7 +184,6 @@ mod plain_link_re {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn absolute_file() {
         let doc = parse("The file:/a link");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -201,7 +192,6 @@ mod plain_link_re {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn trailing_slash() {
         let doc = parse("The file:/a/ link");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -210,7 +200,6 @@ mod plain_link_re {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn scheme_and_slashes() {
         let doc = parse("The http:// link");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -219,7 +208,6 @@ mod plain_link_re {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn parenthesized_file_sentence() {
         let doc = parse("The (some file:ab) link");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -228,7 +216,6 @@ mod plain_link_re {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn unmatched_close_paren() {
         let doc = parse("The file:aa) link");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -237,7 +224,6 @@ mod plain_link_re {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn unmatched_open_paren() {
         let doc = parse("The file:aa( link");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -246,7 +232,6 @@ mod plain_link_re {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn multiple_pairs() {
         let doc = parse("The http://foo.com/more_(than)_one_(parens) link");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -255,7 +240,6 @@ mod plain_link_re {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn fragment_after_parens() {
         let doc = parse("The http://foo.com/blah_(wikipedia)#cite-1 link");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -264,7 +248,6 @@ mod plain_link_re {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn fragment_after_text() {
         let doc = parse("The http://foo.com/blah_(wikipedia)_blah#cite-1 link");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -273,7 +256,6 @@ mod plain_link_re {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn unicode_in_parens() {
         let doc = parse("The http://foo.com/unicode_(✪)_in_parens link");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -282,7 +264,6 @@ mod plain_link_re {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn query_after_parens() {
         let doc = parse("The http://foo.com/(something)?after=parens link");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));

@@ -194,21 +194,18 @@ mod link_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn plain_url() {
         let doc = parse("A link: https://orgmode.org");
         assert_eq!(objects!(&doc, O::Link(_)).len(), 1);
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn angle_url() {
         let doc = parse("A link: <https://orgmode.org>");
         assert_eq!(objects!(&doc, O::Link(_)).len(), 1);
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn multiline_angle_url() {
         let doc = parse("A link: <https://orgmode\n.org>");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));

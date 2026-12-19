@@ -518,3 +518,40 @@ fn malformed_link_leaves_display_math_delimiters_visible() {
     let [fragment] = exactly(objects!(&doc, O::LatexFragment(value) => *value));
     assert_eq!(fragment, r"\[b]] [[a\\\\[b]] [[a\\\]");
 }
+
+#[test]
+fn plain_links_need_two_units_and_stop_at_unmatched_or_deep_groups() {
+    let doc = parse(
+        "cat:file:ab. file:x file:[] file:(a) file:x([]) file:x[a> file:aa((())) file:aa---! file:a✪ file:abc。，",
+    );
+    let paths = objects!(&doc, O::Link(link) => link.path.as_ref());
+    assert_eq!(paths, ["ab", "x([])", "x[a>", "aa", "aa---", "a✪", "abc"]);
+}
+
+#[test]
+fn angle_links_keep_raw_whitespace_but_join_continued_paths() {
+    let doc = parse("<HTTPS://this \n   host/q x>  <file:> <https://no\n  > <shell:ls  *.org>");
+    let [url, file, plain, shell] = exactly(objects!(&doc, O::Link(link) => link));
+    assert_eq!(url.format, LinkFormat::Angle);
+    assert_eq!(url.raw, "HTTPS://this \n   host/q x");
+    assert_eq!(url.kind, "HTTPS");
+    assert_eq!(url.path, "//thishost/q x");
+    assert_eq!(file.format, LinkFormat::Angle);
+    assert_eq!(file.path, "");
+    assert_eq!(plain.format, LinkFormat::Plain);
+    assert_eq!(plain.path, "//no");
+    assert_eq!(shell.path, "ls  *.org");
+}
+
+#[test]
+fn plain_links_and_inline_babel_start_at_script_boundaries() {
+    let doc = parse(
+        "x%file:aa xéfile:bb x\u{301}file:cc яfile:dd 中file:ee /file:ff shell:ls <other:test>\n\nяsrc_C{b} 日call_f()",
+    );
+    let paths = objects!(&doc, O::Link(link) => link.path.as_ref());
+    assert_eq!(paths, ["dd", "ee", "ff", "ls"]);
+    let [value] = exactly(objects!(&doc, O::InlineSrcBlock { value, .. } => *value));
+    assert_eq!(value, "b");
+    let [call] = exactly(objects!(&doc, O::InlineBabelCall(call) => call));
+    assert_eq!(call.name, "f");
+}

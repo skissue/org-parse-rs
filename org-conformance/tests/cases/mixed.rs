@@ -454,14 +454,12 @@ mod context {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn tags_are_not_file_links() {
         let doc = parse("* Headline :file:tags:");
         assert!(objects!(&doc, O::Link(_)).is_empty());
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn file_link_before_tags() {
         let doc = parse("* Headline :file:tags: :real:tag:");
         let [parent] = exactly(

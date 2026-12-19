@@ -1,5 +1,5 @@
 use super::{Context, Kind, Match, Object, Parser};
-use crate::{Link, LinkFormat};
+use crate::{Link, LinkFormat, syntax::is_word};
 use std::borrow::Cow;
 
 // Protocols registered in a fresh Org buffer.
@@ -33,6 +33,7 @@ const PROTOCOLS: &[&str] = &[
 fn protocol(text: &str) -> Option<(&str, &str)> {
     let len = text
         .bytes()
+        .take("file+emacs".len())
         .take_while(|b| b.is_ascii_alphanumeric() || *b == b'+')
         .count();
     let (name, rest) = text.split_at(len);
@@ -177,6 +178,62 @@ fn link<'s>(raw: Cow<'s, str>, format: LinkFormat, contents: Vec<Object<'s>>) ->
         search_option,
         contents,
     }
+}
+
+// Org treats any bracket pair, including mixed delimiters, as a single
+// path unit. A link needs at least two units and may nest pairs only twice.
+fn plain_path_len(path: &str) -> Option<usize> {
+    let mut depth = 0;
+    let mut first = true;
+    let mut end = None;
+    for (i, ch) in path.char_indices() {
+        match ch {
+            ' ' | '\t' | '\n' => break,
+            '(' | '[' | '<' if depth == 2 => break,
+            '(' | '[' | '<' => depth += 1,
+            ')' | ']' | '>' if depth == 0 => break,
+            ')' | ']' | '>' => depth -= 1,
+            _ => {}
+        }
+        if depth != 0 {
+            continue;
+        }
+        let can_end = if ch.is_ascii() {
+            matches!(ch, ')' | ']' | '>' | '-' | '/')
+                || !(ch.is_ascii_punctuation() || ch.is_ascii_whitespace())
+        } else {
+            is_word(ch)
+        };
+        if !first && can_end {
+            end = Some(i + ch.len_utf8());
+        }
+        first = false;
+    }
+    end
+}
+
+pub(super) fn plain(text: &str) -> Match<'_> {
+    let (scheme, path) = protocol(text)?;
+    let len = scheme.len() + 1 + plain_path_len(path)?;
+    let link = link(text[..len].into(), LinkFormat::Plain, Vec::new());
+    Some((Kind::Link(Box::new(link)), len))
+}
+
+pub(super) fn angle(text: &str) -> Match<'_> {
+    let (scheme, path) = protocol(&text[1..])?;
+    let (path, _) = path.split_once('>')?;
+    if path
+        .split('\n')
+        .skip(1)
+        .any(|s| s.trim_matches([' ', '\t']).is_empty())
+    {
+        return None;
+    }
+    let len = scheme.len() + path.len() + 3;
+    let raw = &text[1..len - 1];
+    let mut link = link(join_lines(raw, ""), LinkFormat::Angle, Vec::new());
+    link.raw = raw.into();
+    Some((Kind::Link(Box::new(link)), len))
 }
 
 impl<'s> Parser<'s, '_> {

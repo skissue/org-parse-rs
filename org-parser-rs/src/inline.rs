@@ -1,4 +1,4 @@
-use crate::{Object, ObjectKind as Kind, Parser, syntax::is_word};
+use crate::{Object, ObjectKind as Kind, Parser, syntax::joins_latin_word};
 
 mod citation;
 mod link;
@@ -87,8 +87,16 @@ impl<'s> Parser<'s, '_> {
             '\\' => tex::backslash(rest, self.config),
             '$' => tex::dollar(rest, prev),
             _ if context == Context::RadioTarget => None,
-            'c' | 's' if context != Context::TableCell && !prev.is_some_and(is_word) => {
-                crate::babel::inline(rest)
+            'a'..='z' | 'A'..='Z' if !prev.is_some_and(joins_latin_word) => {
+                if context != Context::TableCell
+                    && let Some(call) = crate::babel::inline(rest)
+                {
+                    return Some(call);
+                }
+                if matches!(context, Context::Link | Context::CitationAffix) {
+                    return None;
+                }
+                link::plain(rest)
             }
             '{' => macro_call(rest),
             '@' => export_snippet(rest),
@@ -123,6 +131,8 @@ impl<'s> Parser<'s, '_> {
                 .or_else(|| {
                     if ch == '[' && context != Context::TableCell {
                         statistics_cookie(rest)
+                    } else if ch == '<' && context != Context::CitationAffix {
+                        link::angle(rest)
                     } else {
                         None
                     }
