@@ -93,3 +93,55 @@ fn long_underline_runs_preserve_each_level() {
     }
     assert!(matches!(node.kind, ObjectKind::Text("é")));
 }
+
+#[test]
+fn literal_blocks_do_not_set_todo_keywords() {
+    let doc = parse("#+begin_example\n#+TODO: WAIT | DONE\n#+end_example\n* WAIT test");
+    assert!(doc.headings[0].heading.todo.is_none());
+    assert_eq!(doc.headings[0].heading.raw_title, "WAIT test");
+}
+
+#[test]
+fn headline_limits_block_lookahead_inside_a_paragraph() {
+    let doc = parse("Text\n#+BEGIN_SRC lang\n* H\n#+END_SRC");
+    let section = doc.preamble.unwrap();
+    assert_eq!(section.elements.len(), 1);
+    let ElementKind::Paragraph(p) = &section.elements[0].kind else {
+        panic!()
+    };
+    assert!(matches!(p[0].kind, ObjectKind::Text("Text\n#+BEGIN")));
+    assert!(matches!(p[1].kind, ObjectKind::Subscript(_)));
+    assert_eq!(p[1].post_blank, 1);
+    assert!(matches!(p[2].kind, ObjectKind::Text("lang\n")));
+}
+
+#[test]
+fn spaced_short_caption_starts_the_next_paragraph() {
+    let doc = parse("A\n#+CAPTION[one two]: cap\nB");
+    let section = doc.preamble.unwrap();
+    assert_eq!(section.elements.len(), 2);
+    assert_eq!(section.elements[0].span, 0..2);
+    let caption = &section.elements[1].affiliated[0];
+    let org_parser_rs::AffiliatedKind::Caption { short, .. } = &caption.kind else {
+        panic!()
+    };
+    assert!(matches!(short[0].kind, ObjectKind::Text("one two")));
+}
+
+#[test]
+fn keyword_key_can_contain_colons() {
+    let doc = parse("#+a:b: c:d");
+    let section = doc.preamble.unwrap();
+    assert!(
+        matches!(&section.elements[0].kind, ElementKind::Keyword { key, value: "c:d" } if key == "A:B")
+    );
+}
+
+#[test]
+fn end_can_open_a_drawer_when_it_has_a_closer() {
+    let doc = parse(":END:\ntext\n:END:");
+    let section = doc.preamble.unwrap();
+    assert!(
+        matches!(&section.elements[0].kind, ElementKind::Drawer { name: "END", body } if body.elements.len() == 1)
+    );
+}

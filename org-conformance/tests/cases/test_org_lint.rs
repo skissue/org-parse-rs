@@ -19,7 +19,6 @@ mod missing_language_in_src_block {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn retains_body() {
         let doc = parse("\n#+begin_src\n...\n#+end_src");
         let [(language, value)] = exactly(
@@ -35,7 +34,6 @@ mod missing_backend_in_export_block {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn retains_body() {
         let doc = parse("\n#+begin_export\n...\n#+end_export");
         let [(backend, value)] = exactly(
@@ -51,7 +49,6 @@ mod invalid_babel_call_block {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn empty_call() {
         let doc = parse("#+call:");
         let [(call, value)] =
@@ -62,7 +59,6 @@ mod invalid_babel_call_block {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn bracketed_end_header() {
         let doc = parse("#+call: foo() [:exports code]");
         let [call] = exactly(elements!(&doc, E::BabelCall { call, .. } => call));
@@ -254,7 +250,6 @@ mod invalid_block {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn missing_end() {
         let doc = parse("#+begin_foo");
         assert_eq!(elements!(&doc, E::Paragraph(_)).len(), 1);
@@ -262,7 +257,6 @@ mod invalid_block {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn complete() {
         let doc = parse("#+begin_foo\n#+end_foo");
         let [name] = exactly(elements!(&doc, E::SpecialBlock { name, .. } => *name));

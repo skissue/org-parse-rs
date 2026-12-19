@@ -2,6 +2,7 @@
 //! Spans are half-open UTF-8 byte ranges into [`Document::source`].
 
 mod ast;
+mod babel;
 mod elements;
 mod inline;
 mod outline;

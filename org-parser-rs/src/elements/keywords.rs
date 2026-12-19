@@ -3,11 +3,31 @@ use crate::{Affiliated, AffiliatedKind as Kind, Context, Parser, first_line};
 
 pub(super) fn keyword(line: &str) -> Option<(&str, &str)> {
     let rest = line.trim_start_matches([' ', '\t']).strip_prefix("#+")?;
-    let (key, value) = rest.split_once(':')?;
-    if key.is_empty() || key.contains([' ', '\t']) {
+    let colon = rest.split([' ', '\t']).next()?.rfind(':')?;
+    (colon != 0).then(|| {
+        (
+            &rest[..colon],
+            rest[colon + 1..].trim_matches([' ', '\t', '\n']),
+        )
+    })
+}
+
+fn dual_keyword(rest: &str) -> Option<(&str, &str, &str)> {
+    let (key, rest) = rest.split_once('[')?;
+    if !key.eq_ignore_ascii_case("CAPTION") && !key.eq_ignore_ascii_case("RESULTS") {
         return None;
     }
-    Some((key, value.trim_matches([' ', '\t', '\n'])))
+    let (extra, value) = rest.rsplit_once("]:")?;
+    Some((key, extra, value))
+}
+
+pub(super) fn interrupts_paragraph(line: &str) -> bool {
+    keyword(line).is_some()
+        || line
+            .trim_start_matches([' ', '\t'])
+            .strip_prefix("#+")
+            .and_then(dual_keyword)
+            .is_some()
 }
 
 impl<'s> Parser<'s, '_> {
@@ -34,12 +54,11 @@ impl<'s> Parser<'s, '_> {
 
     fn affiliation(&self, line: &'s str) -> Option<Kind<'s>> {
         let rest = line.trim_start_matches([' ', '\t']).strip_prefix("#+")?;
-        let (key, tail) = rest.split_at(rest.find(['[', ':'])?);
-        let (extra, tail) = if let Some(opt) = tail.strip_prefix('[') {
-            let (opt, tail) = opt.rsplit_once("]:")?;
-            (Some(opt), tail)
+        let (key, extra, tail) = if let Some((key, opt, value)) = dual_keyword(rest) {
+            (key, Some(opt), value)
         } else {
-            (None, tail.strip_prefix(':')?)
+            let (key, value) = rest.split_once(':')?;
+            (key, None, value)
         };
         let value = tail.trim_matches([' ', '\t', '\n']);
         let caption = |s: &'s str| {
@@ -55,7 +74,6 @@ impl<'s> Parser<'s, '_> {
                 short: extra.map(caption).unwrap_or_default(),
             }),
             "RESULTS" => Some(Kind::Results { hash: extra, value }),
-            _ if extra.is_some() => None,
             "NAME" | "LABEL" | "SOURCE" | "SRCNAME" | "TBLNAME" | "DATA" | "RESNAME" => {
                 Some(Kind::Name(value))
             }

@@ -5,7 +5,6 @@ mod preserve_syntax_table {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn inline_xml_with_extra_angle_bracket() {
         let doc = parse("src_nxml{<root>></root>}");
         let [(language, value)] = exactly(

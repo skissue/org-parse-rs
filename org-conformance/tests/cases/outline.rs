@@ -325,7 +325,6 @@ mod headline_properties {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn example_is_literal() {
         let doc =
             parse("* Headline\n#+BEGIN_EXAMPLE\n:PROPERTIES:\n:foo: bar\n:END:\n#+END_EXAMPLE");
@@ -482,7 +481,6 @@ mod parent_property {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn paragraph_in_center_block() {
         let doc = parse("#+BEGIN_CENTER\nText\n#+END_CENTER");
         let [body] = exactly(elements!(&doc, E::CenterBlock(body) => body));

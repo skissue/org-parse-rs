@@ -128,7 +128,6 @@ mod paragraph_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn ends_before_block_closer() {
         let doc = parse("#+BEGIN_CENTER\nC\n#+END_CENTER\n  ");
         let [center_block] = exactly(elements!(&doc, E::CenterBlock(_)));
@@ -302,14 +301,12 @@ mod keyword_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn call_is_not_a_keyword() {
         let doc = parse("#+CALL: fun()");
         assert!(elements!(&doc, E::Keyword { .. }).is_empty());
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn dynamic_block_is_not_a_keyword() {
         let doc = parse("#+BEGIN: my-fun\nBody\n#+END:");
         assert!(elements!(&doc, E::Keyword { .. }).is_empty());

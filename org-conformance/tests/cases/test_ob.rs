@@ -5,7 +5,6 @@ mod multi_line_header_regexp {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn trims_header_value() {
         let doc = parse("   \t #+headers: blah1 blah2 blah3 \t\n\t\n blah4 blah5 blah6 \n");
         let [(key, value)] =
@@ -15,7 +14,6 @@ mod multi_line_header_regexp {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn rejects_space_before_colon() {
         let doc = parse("   \t #+headers : blah1 blah2 blah3 \t\n\t\n blah4 blah5 blah6 \n");
         assert!(elements!(&doc, E::Keyword { .. }).is_empty());
@@ -27,7 +25,6 @@ mod src_block_regexp {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn separates_first_switch_from_parameters() {
         let doc = parse(
             "#+begin_src language -n-r-a-b -c :argument-1 yes :argument-2 no\necho this is a test\necho Currently in ' $PWD\n#+end_src",
@@ -42,7 +39,6 @@ mod src_block_regexp {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn preserves_language_case() {
         let doc = parse(
             "#+BEGIN_SRC LANGUAGE -N-R-A-B -C :ARGUMENT-1 YES :ARGUMENT-2 NO\nECHO THIS IS A TEST\nECHO CURRENTLY IN ' $PWD\n#+END_SRC",
@@ -52,7 +48,6 @@ mod src_block_regexp {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn no_switches() {
         let doc = parse(
             "#+begin_src language :argument-1 yes :argument-2 no\necho this is a test\necho Currently in ' $PWD\n#+end_src",
@@ -65,7 +60,6 @@ mod src_block_regexp {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn switches_without_header_arguments() {
         let doc = parse(
             "#+begin_src language -n-r-a-b -c \necho this is a test\necho Currently in ' $PWD\n#+end_src",
@@ -78,7 +72,6 @@ mod src_block_regexp {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn empty_body() {
         let doc =
             parse("#+begin_src language -n-r-a-b -c :argument-1 yes :argument-2 no\n#+end_src");
@@ -92,7 +85,6 @@ mod get_src_block_info_language {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn emacs_lisp() {
         let doc = parse(
             "#+begin_src emacs-lisp :tangle no\n  ;; 94839181-184f-4ff4-a72f-94214df6f5ba\n  (message \"I am code\")\n#+end_src\n",
@@ -107,7 +99,6 @@ mod get_src_block_info_body {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn keeps_indentation() {
         let doc = parse(
             "#+begin_src emacs-lisp :tangle no\n  ;; 94839181-184f-4ff4-a72f-94214df6f5ba\n  (message \"I am code\")\n#+end_src\n",
@@ -125,7 +116,6 @@ mod get_src_block_info_tangle {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn tangle_parameter() {
         let doc = parse(
             "#+begin_src emacs-lisp :tangle no\n  ;; 94839181-184f-4ff4-a72f-94214df6f5ba\n  (message \"I am code\")\n#+end_src\n",
@@ -140,7 +130,6 @@ mod org_babel_examplify_region_block {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn separates_text_and_example() {
         let doc = parse("text to \n#+begin_example\nmake an example of\n#+end_example");
         let [value] = exactly(elements!(&doc, E::ExampleBlock { value, .. } => value.as_ref()));

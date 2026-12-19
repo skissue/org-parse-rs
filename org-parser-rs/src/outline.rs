@@ -1,10 +1,16 @@
-use crate::elements::Position;
-use crate::{Context, Document, Heading, Headline, Parser, Section, Todo, skip_blank};
+use crate::elements::{Position, literal_block_len};
+use crate::{Context, Document, Heading, Headline, Parser, Section, Todo, first_line, skip_blank};
 use std::{iter::Peekable, num::NonZeroUsize};
 
-pub(super) fn todo_keywords(source: &str) -> Vec<Todo<'_>> {
+pub(super) fn todo_keywords(mut source: &str) -> Vec<Todo<'_>> {
     let mut todos = Vec::new();
-    for line in source.lines() {
+    while !source.is_empty() {
+        let line = first_line(source);
+        if let Some(len) = literal_block_len(source, line.trim()) {
+            source = &source[len..];
+            continue;
+        }
+        source = &source[line.len()..];
         let Some((key, value)) = line
             .trim_start()
             .strip_prefix("#+")

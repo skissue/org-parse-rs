@@ -124,7 +124,6 @@ mod granularity {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn entity_in_full_parse() {
         let doc = parse(
             "* Head 1\n** Head 2\n#+BEGIN_CENTER\nCentered paragraph.\n#+END_CENTER\nParagraph \\alpha.",

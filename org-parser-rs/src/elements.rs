@@ -2,7 +2,10 @@ use crate::{
     Body, Context, Element, ElementKind as Kind, NodeProperty, Parser, first_line, skip_blank,
 };
 
+mod blocks;
 mod keywords;
+
+pub(crate) use blocks::literal_block_len;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Position {
@@ -33,7 +36,7 @@ impl<'s> Parser<'s, '_> {
                         let tail = &body[len..];
                         let line = first_line(tail);
                         if line.trim_matches([' ', '\t', '\n']).is_empty()
-                            || keywords::keyword(line).is_some()
+                            || keywords::interrupts_paragraph(line)
                         {
                             break;
                         }
@@ -76,7 +79,25 @@ impl<'s> Parser<'s, '_> {
         if trimmed.starts_with("-----") && trimmed.bytes().all(|b| b == b'-') {
             return Some((Kind::HorizontalRule, line.len()));
         }
+        if trimmed.starts_with("\\begin{") {
+            return blocks::latex_environment(text, trimmed);
+        }
+        if let Some(block) = blocks::named_block(text, trimmed) {
+            return Some((self.block(&block), block.len));
+        }
         if let Some((key, value)) = keywords::keyword(line) {
+            if key.eq_ignore_ascii_case("BEGIN") {
+                return self.dynamic_block(text, value);
+            }
+            if key.eq_ignore_ascii_case("CALL") {
+                return Some((
+                    Kind::BabelCall {
+                        value,
+                        call: crate::babel::call(value),
+                    },
+                    line.len(),
+                ));
+            }
             return Some((
                 Kind::Keyword {
                     key: key.to_uppercase(),
@@ -115,7 +136,6 @@ impl<'s> Parser<'s, '_> {
     fn drawer(&self, text: &'s str, opener: &'s str, position: Position) -> Match<'s> {
         let name = opener.strip_prefix(':')?.strip_suffix(':')?;
         if name.is_empty()
-            || name.eq_ignore_ascii_case("END")
             || !name
                 .chars()
                 .all(|c| c.is_alphanumeric() || "_-".contains(c))

@@ -409,7 +409,6 @@ mod collect_keywords {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn example_block_is_literal() {
         let doc = parse("#+begin_example\n#+foo: bar\n#+end_example");
         let [value] = exactly(elements!(&doc, E::ExampleBlock { value, .. } => value.as_ref()));

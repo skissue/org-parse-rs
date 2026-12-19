@@ -91,7 +91,6 @@ mod map {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn paragraphs_in_document_order() {
         let doc = parse("Some text \u{7}lpha\n#+BEGIN_CENTER\nSome other text\n#+END_CENTER");
         let [first_contents, second_contents] =
@@ -119,7 +118,6 @@ mod map {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn entity_in_center_block() {
         let doc = parse("#+BEGIN_CENTER\n\\alpha\n#+END_CENTER");
         let [body] = exactly(elements!(&doc, E::CenterBlock(body) => body));
@@ -166,7 +164,6 @@ mod at_point {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn paragraph_in_center_block() {
         let doc = parse("#+BEGIN_CENTER\nA\n#+END_CENTER");
         let [parent] = exactly(
@@ -214,7 +211,6 @@ mod at_point {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn center_block_content_end() {
         let doc = parse("#+BEGIN_CENTER\nParagraph\n#+END_CENTER");
         let [body] = exactly(elements!(&doc, E::CenterBlock(body) => body));
@@ -505,7 +501,6 @@ mod lineage {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn nested_bold_ancestors() {
         let doc = parse("* H1\n** H2\n#+BEGIN_CENTER\n*bold*\n#+END_CENTER");
         let [parent] = exactly(
@@ -547,7 +542,6 @@ mod lineage_map {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn nested_bold_children() {
         let doc = parse("* H1\n** H2\n#+BEGIN_CENTER\n*bold*\n#+END_CENTER");
         let [body] = exactly(elements!(&doc, E::CenterBlock(body) => body));

@@ -62,6 +62,7 @@ impl<'s> Parser<'s, '_> {
         context: Context,
     ) -> Match<'s> {
         match ch {
+            'c' | 's' if prev.is_none_or(|c| !c.is_alphanumeric()) => crate::babel::inline(rest),
             '*' | '/' | '+' | '~' | '=' => self.emphasis(rest, prev, ch),
             '_' => self
                 .emphasis(rest, prev, ch)

@@ -5,7 +5,6 @@ mod export_block {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn backend_and_body() {
         let doc = parse("#+BEGIN_EXPORT backend\nSuccess!\n#+END_EXPORT");
         let [(backend, value)] = exactly(
@@ -868,7 +867,6 @@ mod get_next_element {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn text_after_bold() {
         let doc = parse("* Headline\n*a* b");
         let [contents] = exactly(elements!(&doc, E::Paragraph(contents) => contents));
@@ -876,7 +874,6 @@ mod get_next_element {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn bold_after_text() {
         let doc = parse("* Headline\na *b*");
         let [contents] = exactly(elements!(&doc, E::Paragraph(contents) => contents));
@@ -893,7 +890,6 @@ mod get_next_element {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn verbatim_after_title_text() {
         let doc = parse("* a =verb=");
         let [headline] = exactly(headlines(&doc));
@@ -901,7 +897,6 @@ mod get_next_element {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn verbatim_after_italic() {
         let doc = parse("* /italic/ =verb=");
         let [headline] = exactly(headlines(&doc));
@@ -909,7 +904,6 @@ mod get_next_element {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn title_keyword_is_literal() {
         let doc = parse("#+TITLE: a =verb=");
         let [(key, value)] =
@@ -920,7 +914,6 @@ mod get_next_element {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn verbatim_in_caption() {
         let doc = parse("#+CAPTION: a =verb=\nParagraph");
         let [paragraph] = exactly(elements!(&doc, E::Paragraph(_)));
@@ -930,7 +923,6 @@ mod get_next_element {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn adjacent_objects() {
         let doc = parse("_a_ /b/ *c* ~d~ _e_");
         let [contents] = exactly(elements!(&doc, E::Paragraph(contents) => contents));
@@ -952,7 +944,6 @@ mod get_previous_element {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn text_before_bold() {
         let doc = parse("* Headline\na *b*");
         let [contents] = exactly(elements!(&doc, E::Paragraph(contents) => contents));
@@ -960,7 +951,6 @@ mod get_previous_element {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn bold_before_text() {
         let doc = parse("* Headline\n*a* b");
         let [contents] = exactly(elements!(&doc, E::Paragraph(contents) => contents));
@@ -977,7 +967,6 @@ mod get_previous_element {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn verbatim_before_title_text() {
         let doc = parse("* =verb= a");
         let [headline] = exactly(headlines(&doc));
@@ -985,7 +974,6 @@ mod get_previous_element {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn verbatim_before_italic() {
         let doc = parse("* =verb= /italic/");
         let [headline] = exactly(headlines(&doc));
@@ -993,7 +981,6 @@ mod get_previous_element {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn title_keyword_is_literal() {
         let doc = parse("#+TITLE: =verb= a");
         let [(key, value)] =
@@ -1004,7 +991,6 @@ mod get_previous_element {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn verbatim_in_caption() {
         let doc = parse("#+CAPTION: =verb= a\nParagraph");
         let [paragraph] = exactly(elements!(&doc, E::Paragraph(_)));
@@ -1014,7 +1000,6 @@ mod get_previous_element {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn adjacent_objects() {
         let doc = parse("_a_ /b/ *c* ~d~");
         let [contents] = exactly(elements!(&doc, E::Paragraph(contents) => contents));

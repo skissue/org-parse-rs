@@ -48,7 +48,6 @@ mod cache {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn centered_paragraphs() {
         let doc = parse("#+BEGIN_CENTER\nPara1\n\nPara2 \n\nPara3\n#+END_CENTER");
         let [center_block] = exactly(elements!(&doc, E::CenterBlock(_)));
@@ -151,7 +150,6 @@ mod cache {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn example_contains_no_paragraphs() {
         let doc = parse("#+BEGIN_EXAMPLE\nPara1\n\nPara2\n#+END_EXAMPLE");
         let [value] = exactly(elements!(&doc, E::ExampleBlock { value, .. } => value.as_ref()));
@@ -160,7 +158,6 @@ mod cache {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn drawer_ends_before_example_closes() {
         let doc = parse(":DRAWER:\nP1\n#+BEGIN_EXAMPLE\n:END:\n#+END_EXAMPLE");
         assert!(elements!(&doc, E::ExampleBlock { .. }).is_empty());
@@ -188,7 +185,6 @@ mod cache {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn example_inside_drawer() {
         let doc = parse(":DRAWER:\nP1\n#+BEGIN_EXAMPLE\nP2\n#+END_EXAMPLE\n:END:");
         let [(parent, value)] = exactly(
@@ -263,7 +259,6 @@ mod cache {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn center_block_after_blanks() {
         let doc = parse("Paragraph\n\n\n  \n\n#+begin_center\ncontents\n#+end_center");
         let [center_block] = exactly(elements!(&doc, E::CenterBlock(_)));
