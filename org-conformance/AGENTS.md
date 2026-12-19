@@ -1,4 +1,4 @@
-- Write one native Rust `#[test]` per document and setup. Run pending cases with `cargo test -p org-conformance section_parser -- --ignored`, replacing `section_parser` with the desired filter.
-- In `tests/support`, project the recursive AST into `org-element-map` order, including title objects and affiliated keywords. Use zero-based UTF-8 byte offsets with exclusive ends.
+- Write one native Rust `#[test]` per document and setup.
+- Assert on `org-parser-rs` AST types directly. Walk borrowed nodes in `org-element-map` order, including title objects and affiliated keywords. Use zero-based UTF-8 byte offsets with exclusive ends.
 - Keep `tests/inventory.txt` in sync with the modules in `tests/cases`. Each row gives the upstream test name and Rust case count or exclusion reason. Preserve the input except for `<point>` unless marked as adapted.
 - After `|`, map each upstream `should`, `should-not` or `should-error` in source order to a one-based Rust case number within the module, `~N` for an adapted input, or an exclusion reason. Omit `|` for a one-to-one mapping in order.
