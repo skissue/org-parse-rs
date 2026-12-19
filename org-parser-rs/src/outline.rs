@@ -1,3 +1,4 @@
+use crate::elements::Position;
 use crate::{Context, Document, Heading, Headline, Parser, Section, Todo, skip_blank};
 use std::{iter::Peekable, num::NonZeroUsize};
 
@@ -91,7 +92,7 @@ impl<'s> Parser<'s, '_> {
             .map_or(self.source.len(), |&(start, _)| start);
         Document {
             source: self.source,
-            preamble: self.section(&self.source[..end]),
+            preamble: self.section(&self.source[..end], Position::Preamble),
             headings: self.headlines(&mut outline, 0),
         }
     }
@@ -111,18 +112,21 @@ impl<'s> Parser<'s, '_> {
             result.push(Headline {
                 span: start..end,
                 heading: self.heading(line, level),
-                section: self.section(body),
+                section: self.section(body, Position::Heading),
                 children,
             });
         }
         result
     }
 
-    fn section(&self, text: &'s str) -> Option<Section<'s>> {
+    fn section(&self, text: &'s str, mut position: Position) -> Option<Section<'s>> {
         let body = skip_blank(text);
+        if position == Position::Heading && text.len() != body.len() {
+            position = Position::Body;
+        }
         (!body.is_empty()).then(|| Section {
             span: self.span(body),
-            elements: self.elements(body),
+            elements: self.elements(body, position),
         })
     }
 

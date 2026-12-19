@@ -5,7 +5,6 @@ mod affiliated_keywords_parser {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn name_and_start_offsets() {
         let doc = parse("#+NAME: para\nParagraph");
         let [paragraph] = exactly(elements!(&doc, E::Paragraph(_)));
@@ -21,7 +20,6 @@ mod affiliated_keywords_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn repeated_ascii_attributes() {
         let doc = parse("#+ATTR_ASCII: line1\n#+ATTR_ASCII: line2\nParagraph");
         let [paragraph] = exactly(elements!(&doc, E::Paragraph(_)));
@@ -29,7 +27,6 @@ mod affiliated_keywords_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn plain_caption() {
         let doc = parse("#+CAPTION: caption\nParagraph");
         let [paragraph] = exactly(elements!(&doc, E::Paragraph(_)));
@@ -39,7 +36,6 @@ mod affiliated_keywords_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn bold_caption() {
         let doc = parse("#+CAPTION: *caption*\nParagraph");
         let [contents] = exactly(objects!(&doc, O::Bold(contents) => contents));
@@ -51,7 +47,6 @@ mod affiliated_keywords_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn short_caption() {
         let doc = parse("#+CAPTION[short]: long\nParagraph");
         let [paragraph] = exactly(elements!(&doc, E::Paragraph(_)));
@@ -61,7 +56,6 @@ mod affiliated_keywords_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn repeated_captions() {
         let doc = parse("#+CAPTION[s1]: l1\n#+CAPTION[s2]: l2\nParagraph");
         let [paragraph] = exactly(elements!(&doc, E::Paragraph(_)));
@@ -73,7 +67,6 @@ mod affiliated_keywords_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn empty_caption_parts() {
         let doc = parse("#+CAPTION[s1]:\n#+CAPTION: l1\nParagraph");
         let [paragraph] = exactly(elements!(&doc, E::Paragraph(_)));
@@ -97,7 +90,6 @@ mod affiliated_keywords_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn comment_does_not_take_name() {
         let doc = parse("#+name: foo\n# bar");
         let [comment] = exactly(elements!(&doc, E::Comment(_)));
@@ -105,7 +97,6 @@ mod affiliated_keywords_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn name_before_headline() {
         let doc = parse("#+name: foo\n* Heading");
         assert_eq!(elements!(&doc, E::Keyword { .. }).len(), 1);
@@ -148,7 +139,6 @@ mod secondary_string_parsing {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn headline_title() {
         let doc = parse("* Headline");
         let [headline] = exactly(headlines(&doc));
@@ -172,7 +162,6 @@ mod secondary_string_parsing {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn custom_entity_in_caption() {
         let doc = parse_with(
             "\n#+CAPTION: \\foo\nText\n# Local Variables:\n# org-entities-user: ((\"foo\"))\n# End:",

@@ -1,0 +1,194 @@
+use crate::{
+    Body, Context, Element, ElementKind as Kind, NodeProperty, Parser, first_line, skip_blank,
+};
+
+mod keywords;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Position {
+    Preamble,
+    Heading,
+    Body,
+}
+
+type Match<'s> = Option<(Kind<'s>, usize)>;
+
+impl<'s> Parser<'s, '_> {
+    pub(crate) fn elements(&self, mut text: &'s str, mut position: Position) -> Vec<Element<'s>> {
+        let mut elements = Vec::new();
+        let mut pending = None;
+        while !text.is_empty() {
+            let (affiliated, body) = self.affiliated(text);
+            if !affiliated.is_empty() {
+                position = Position::Body;
+            }
+            let (kind, len) = pending
+                .take()
+                .or_else(|| self.element_at(body, position))
+                .unwrap_or_else(|| {
+                    // Keep a successful lookahead: a nested element after a paragraph
+                    // must be recognized under exactly the same bounds, only once.
+                    let mut len = first_line(body).len();
+                    while len < body.len() {
+                        let tail = &body[len..];
+                        let line = first_line(tail);
+                        if line.trim_matches([' ', '\t', '\n']).is_empty()
+                            || keywords::keyword(line).is_some()
+                        {
+                            break;
+                        }
+                        pending = self.element_at(tail, Position::Body);
+                        if pending.is_some() {
+                            break;
+                        }
+                        len += line.len();
+                    }
+                    (
+                        Kind::Paragraph(self.objects(&body[..len], Context::Standard)),
+                        len,
+                    )
+                });
+            let tail = &body[len..];
+            let after = skip_blank(tail);
+            let post_blank = tail[..tail.len() - after.len()]
+                .split_inclusive('\n')
+                .count();
+            if position != Position::Preamble || !matches!(kind, Kind::Comment(_)) {
+                position = Position::Body;
+            }
+            elements.push(Element {
+                span: self.span(&text[..text.len() - after.len()]),
+                post_blank,
+                affiliated,
+                kind,
+            });
+            text = after;
+        }
+        elements
+    }
+
+    fn element_at(&self, text: &'s str, position: Position) -> Match<'s> {
+        let line = first_line(text);
+        let trimmed = line.trim_matches([' ', '\t', '\n']);
+        if line.starts_with("%%(") {
+            return Some((Kind::DiarySexp(trimmed), line.len()));
+        }
+        if trimmed.starts_with("-----") && trimmed.bytes().all(|b| b == b'-') {
+            return Some((Kind::HorizontalRule, line.len()));
+        }
+        if let Some((key, value)) = keywords::keyword(line) {
+            return Some((
+                Kind::Keyword {
+                    key: key.to_uppercase(),
+                    value,
+                },
+                line.len(),
+            ));
+        }
+        if trimmed.starts_with(':') && marked_line(line, ':').is_none() {
+            return self.drawer(text, trimmed, position);
+        }
+        let marker = trimmed.chars().next()?;
+        if !matches!(marker, '#' | ':') || marked_line(line, marker).is_none() {
+            return None;
+        }
+        let mut len = 0;
+        let mut value = String::new();
+        for line in text.split_inclusive('\n') {
+            let Some(content) = marked_line(line, marker) else {
+                break;
+            };
+            if len > 0 {
+                value.push('\n');
+            }
+            value.push_str(content);
+            len += line.len();
+        }
+        let kind = if marker == '#' {
+            Kind::Comment(value)
+        } else {
+            Kind::FixedWidth(value)
+        };
+        Some((kind, len))
+    }
+
+    fn drawer(&self, text: &'s str, opener: &'s str, position: Position) -> Match<'s> {
+        let name = opener.strip_prefix(':')?.strip_suffix(':')?;
+        if name.is_empty()
+            || name.eq_ignore_ascii_case("END")
+            || !name
+                .chars()
+                .all(|c| c.is_alphanumeric() || "_-".contains(c))
+        {
+            return None;
+        }
+        let (contents, len) = delimited(text, |line| line.eq_ignore_ascii_case(":END:"))?;
+        if position != Position::Body
+            && name.eq_ignore_ascii_case("PROPERTIES")
+            && let Some(properties) = contents
+                .split_inclusive('\n')
+                .map(|line| self.property(line))
+                .collect::<Option<Vec<_>>>()
+        {
+            return Some((Kind::PropertyDrawer(properties), len));
+        }
+        Some((
+            Kind::Drawer {
+                name,
+                body: self.body(contents),
+            },
+            len,
+        ))
+    }
+
+    fn property(&self, line: &'s str) -> Option<NodeProperty<'s>> {
+        let content = line.trim_matches([' ', '\t', '\n']).strip_prefix(':')?;
+        let end = content.find([' ', '\t']).unwrap_or(content.len());
+        let key = content[..end].strip_suffix(':')?;
+        if key.is_empty() {
+            return None;
+        }
+        Some(NodeProperty {
+            span: self.span(line),
+            key,
+            value: content[end..].trim_start_matches([' ', '\t']),
+        })
+    }
+
+    fn body(&self, text: &'s str) -> Body<'s> {
+        let contents = skip_blank(text);
+        Body {
+            span: (!contents.is_empty()).then(|| self.span(contents)),
+            pre_blank: text[..text.len() - contents.len()]
+                .split_inclusive('\n')
+                .count(),
+            elements: self.elements(contents, Position::Body),
+        }
+    }
+}
+
+fn marked_line(line: &str, marker: char) -> Option<&str> {
+    let content = line
+        .trim_start_matches([' ', '\t'])
+        .trim_end_matches('\n')
+        .strip_prefix(marker)?;
+    if content.is_empty() {
+        Some(content)
+    } else {
+        content.strip_prefix([' ', '\t'])
+    }
+}
+
+/// Return the interior and the total byte length, never searching past the parent.
+fn delimited(text: &str, closes: impl Fn(&str) -> bool) -> Option<(&str, usize)> {
+    let mut lines = text.split_inclusive('\n');
+    let start = lines.next()?.len();
+    let mut end = start;
+    for line in lines {
+        if closes(line.trim_matches([' ', '\t', '\n'])) {
+            return Some((&text[start..end], end + line.len()));
+        }
+        end += line.len();
+    }
+    None
+}

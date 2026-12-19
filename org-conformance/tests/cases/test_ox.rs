@@ -442,7 +442,6 @@ mod get_optional_title {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn alternative_title_property() {
         let doc = parse("* Headline\n:PROPERTIES:\n:ALT_TITLE: opt\n:END:");
         let [headline] = exactly(headlines(&doc));
@@ -454,7 +453,6 @@ mod get_optional_title {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn absent_property() {
         let doc = parse("* Headline");
         let [headline] = exactly(headlines(&doc));
@@ -471,7 +469,6 @@ mod get_tags {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn single() {
         let doc = parse("* Headline :tag:");
         let [headline] = exactly(headlines(&doc));
@@ -479,7 +476,6 @@ mod get_tags {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn ignore_tag() {
         let doc = parse("* Headline :ignore:");
         let [headline] = exactly(headlines(&doc));
@@ -487,7 +483,6 @@ mod get_tags {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn not_inherited() {
         let doc = parse("* Headline :tag:\n** Sub-heading");
         let [(first, _), (second, second_parent)] =
@@ -498,7 +493,6 @@ mod get_tags {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn file_tags_separate() {
         let doc = parse("#+FILETAGS: :a:b:\n* Headline :tag:");
         let [headline] = exactly(headlines(&doc));
@@ -515,7 +509,6 @@ mod get_node_property {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn trims_value() {
         let doc = parse("* Headline\n  :PROPERTIES:\n  :prop:     value\n  :END:");
         let [headline] = exactly(headlines(&doc));
@@ -526,7 +519,6 @@ mod get_node_property {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn not_inherited() {
         let doc = parse(
             "* Parent\n  :PROPERTIES:\n  :prop:     value\n  :END:\n** Headline\n   Paragraph",
@@ -545,7 +537,6 @@ mod get_node_property {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn document_and_heading_are_distinct() {
         let doc = parse("Paragraph\n* Headline\n  :PROPERTIES:\n  :prop:     value\n  :END:");
         let [headline] = exactly(headlines(&doc));
@@ -567,7 +558,6 @@ mod read_attribute {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn key_value_pairs() {
         let doc = parse("#+ATTR_HTML: :a 1 :b 2\nParagraph");
         let [paragraph] = exactly(elements!(&doc, E::Paragraph(_)));
@@ -575,7 +565,6 @@ mod read_attribute {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn absent() {
         let doc = parse("Paragraph");
         let [paragraph] = exactly(elements!(&doc, E::Paragraph(_)));
@@ -583,7 +572,6 @@ mod read_attribute {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn literal_nil() {
         let doc = parse("#+ATTR_HTML: :a nil :b nil\nParagraph");
         let [paragraph] = exactly(elements!(&doc, E::Paragraph(_)));
@@ -591,7 +579,6 @@ mod read_attribute {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn keys_without_values() {
         let doc = parse("#+ATTR_HTML: :a :b\nParagraph");
         let [paragraph] = exactly(elements!(&doc, E::Paragraph(_)));
@@ -599,7 +586,6 @@ mod read_attribute {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn empty_quoted_string() {
         let doc = parse("#+ATTR_HTML: :a \"\"\nParagraph");
         let [paragraph] = exactly(elements!(&doc, E::Paragraph(_)));
@@ -607,7 +593,6 @@ mod read_attribute {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn repeated_quotes() {
         let doc = parse("#+ATTR_HTML: :a \"\"\"\"\nParagraph");
         let [paragraph] = exactly(elements!(&doc, E::Paragraph(_)));
@@ -615,7 +600,6 @@ mod read_attribute {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn leading_word() {
         let doc = parse("#+ATTR_HTML: ignore :a 1\nParagraph");
         let [paragraph] = exactly(elements!(&doc, E::Paragraph(_)));
@@ -628,7 +612,6 @@ mod get_caption {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn long_and_short() {
         let doc = parse("#+CAPTION[s]: l\nPara");
         let [paragraph] = exactly(elements!(&doc, E::Paragraph(_)));
@@ -638,7 +621,6 @@ mod get_caption {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn multiple_captions() {
         let doc = parse("#+CAPTION: a\n#+CAPTION: b\nPara");
         let [paragraph] = exactly(elements!(&doc, E::Paragraph(_)));
@@ -741,7 +723,6 @@ mod collect_headlines {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn nested_heading() {
         let doc = parse("* H1\n** H2");
         let [(first, _), (second, second_parent)] =
@@ -752,7 +733,6 @@ mod collect_headlines {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn export_depth_does_not_limit_parsing() {
         let doc = parse("#+OPTIONS: H:1\n* H1\n** H2");
         let [first, second] = exactly(headlines(&doc));
@@ -762,7 +742,6 @@ mod collect_headlines {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn footnotes_heading() {
         let doc = parse("* H1\n** Footnotes");
         let [(first, _), (second, second_parent)] =
@@ -773,7 +752,6 @@ mod collect_headlines {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn notoc_property() {
         let doc = parse("* H1\n* H2\n:PROPERTIES:\n:UNNUMBERED: notoc\n:END:");
         let [first, second] = exactly(headlines(&doc));
@@ -786,7 +764,6 @@ mod collect_headlines {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn notoc_not_inherited() {
         let doc = parse("* H1\n:PROPERTIES:\n:UNNUMBERED: notoc\n:END:\n** H2");
         let [(first, _), (second, second_parent)] =
@@ -805,7 +782,6 @@ mod collect_headlines {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn unnumbered_property() {
         let doc = parse("* H1\n* H2\n:PROPERTIES:\n:UNNUMBERED: t\n:END:");
         let [first, second] = exactly(headlines(&doc));
@@ -818,7 +794,6 @@ mod collect_headlines {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn siblings() {
         let doc = parse("* H1\n** H2\n** H3");
         let [first, second, third] = exactly(headlines(&doc));
@@ -830,7 +805,6 @@ mod collect_headlines {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn custom_id_subtree() {
         let doc = parse(
             "* HA\n** H1\n** H2\n* Target\n  :PROPERTIES:\n  :CUSTOM_ID: TargetSection\n  :END:\n** H3\n** H4\n* HB\n** H5\n",
@@ -854,7 +828,6 @@ mod collect_headlines {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn custom_id_between_named_sections() {
         let doc = parse(
             "* Not this section\n** H1\n** H2\n* Target\n  :PROPERTIES:\n  :CUSTOM_ID: TargetSection\n  :END:\n** H3\n** H4\n* Another\n** H5\n",
@@ -878,7 +851,6 @@ mod collect_headlines {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn three_levels() {
         let doc = parse("* H1\n** H2\n*** H3");
         let [first, second, third] = exactly(headlines(&doc));

@@ -137,7 +137,6 @@ mod map {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn repeated_captions() {
         let doc = parse("#+CAPTION[a]: 1\n#+CAPTION[b]: 2\nParagraph");
         let [paragraph] = exactly(elements!(&doc, E::Paragraph(_)));
@@ -296,7 +295,6 @@ mod at_point {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn drawer_offsets() {
         let doc = parse(":DRAWER:\ntest\n:END:\n");
         let [(body, drawer)] = exactly(
@@ -405,7 +403,6 @@ mod context {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn bold_in_paragraph_caption() {
         let doc = parse("#+caption: *bold*\nParagraph");
         let [paragraph] = exactly(elements!(&doc, E::Paragraph(_)));

@@ -5,7 +5,6 @@ mod cache_map {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn drawer_before_sibling_headline() {
         let doc = parse("* headline\n:DRAWER:\nparagraph\n:END:\n* headline 2");
         let [body] = exactly(elements!(&doc, E::Drawer { body, .. } => body));
@@ -22,7 +21,6 @@ mod cache_map {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn drawer_at_document_end() {
         let doc = parse("* headline\n:DRAWER:\nparagraph\n:END:");
         let [body] = exactly(elements!(&doc, E::Drawer { body, .. } => body));
@@ -42,7 +40,6 @@ mod cache {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn third_paragraph_offset() {
         let doc = parse("addpara1\n\npara2\n\npara3");
         let [_, _, third] = exactly(elements!(&doc, E::Paragraph(_)));
@@ -122,7 +119,6 @@ mod cache {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn merged_paragraph() {
         let doc = parse("para1\nmerge\npara2");
         let [paragraph] = exactly(elements!(&doc, E::Paragraph(_)));
@@ -131,7 +127,6 @@ mod cache {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn joined_fixed_width_lines() {
         let doc = parse(": fixed-width\n: not-fixed-width");
         let [fixed_width_block] = exactly(elements!(&doc, E::FixedWidth(_)));
@@ -140,7 +135,6 @@ mod cache {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn comment_after_drawer() {
         let doc = parse(":DRAWER:\ntest\n:END:\n #\nParagraph");
         assert_eq!(elements!(&doc, E::Comment(_)).len(), 1);
@@ -149,7 +143,6 @@ mod cache {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn blank_after_drawer() {
         let doc = parse(":DRAWER:\ntest\n:END:\n \nParagraph");
         assert!(elements!(&doc, E::Comment(_)).is_empty());
@@ -185,7 +178,6 @@ mod cache {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn orphan_example_end_in_drawer() {
         let doc = parse(":DRAWER:\nP1\n\nP2\n#+END_EXAMPLE\n:END:");
         let [_, second_contents] = exactly(elements!(&doc, E::Paragraph(contents) => contents));
@@ -213,7 +205,6 @@ mod cache {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn stars_after_text() {
         let doc = parse("* H1\nP1\nBlah*H2\n");
         let [headline] = exactly(headlines(&doc));
@@ -221,7 +212,6 @@ mod cache {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn stars_after_paragraph() {
         let doc = parse("* H1\nP1*H2\n");
         let [headline] = exactly(headlines(&doc));
@@ -229,14 +219,12 @@ mod cache {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn indented_comment() {
         let doc = parse("Paragraph.\n # comment");
         assert_eq!(elements!(&doc, E::Comment(_)).len(), 1);
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn missing_space_after_hash() {
         let doc = parse("Paragraph.\n #not comment anymore comment");
         assert!(elements!(&doc, E::Comment(_)).is_empty());
@@ -244,7 +232,6 @@ mod cache {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn second_headline_offset() {
         let doc = parse("* H1\nP1\nBlah\n* H2\n");
         let [_, second] = exactly(headlines(&doc));
@@ -252,7 +239,6 @@ mod cache {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn appended_property() {
         let doc = parse("* H\n:PROPERTIES:\n:A: 1\n:A+:\n:END:");
         let [first, second] = exactly(nodes!(&doc, Node::Property));
@@ -261,7 +247,6 @@ mod cache {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn drawer_without_leading_blank() {
         let doc = parse(":LOGBOOK:\nParagraph.\n:END:\n");
         let [body] = exactly(elements!(&doc, E::Drawer { body, .. } => body));
@@ -270,7 +255,6 @@ mod cache {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn drawer_with_leading_blank() {
         let doc = parse(":LOGBOOK:\n\nParagraph.\n:END:\n");
         let [body] = exactly(elements!(&doc, E::Drawer { body, .. } => body));
@@ -302,14 +286,12 @@ mod cache_affiliated {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn blank_separates_keywords() {
         let doc = parse("\n#+caption: test\n#+name: test\n\nline");
         assert_eq!(elements!(&doc, E::Keyword { .. }).len(), 2);
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn attaches_keywords_to_paragraph() {
         let doc = parse("\n#+caption: test\n#+name: test\n1\nline");
         assert!(elements!(&doc, E::Keyword { .. }).is_empty());
@@ -369,7 +351,6 @@ mod cache_headline {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn siblings_after_properties() {
         let doc = parse(
             "\n* Heading\nAliquam erat volutpat.\n\n*** Subheading\n** Another\n** Final\n:PROPERTIES:\n:ID: some\n:CATEOGORY: cat\n:END:\n* Heading 2\n** End\n",
@@ -380,7 +361,6 @@ mod cache_headline {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn blank_lines_after_properties() {
         let doc = parse(
             "\n* Heading\nAliquam erat volutpat.\n\n*** Subheading\n** Another\n** Final\n:PROPERTIES:\n:ID: some\n:CATEOGORY: cat\n:END:\n\n\n* Heading 2\n** End\n",
@@ -391,7 +371,6 @@ mod cache_headline {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn skipped_levels_and_trailing_paragraph() {
         let doc = parse(
             "\n* Heading\n*** Sub-heading\n** Another\n*** 1\n***** 2\n** 3\n Aenean in sem ac leo mollis blandit.\n\n\n\n\nTest\n",
@@ -401,7 +380,6 @@ mod cache_headline {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn last_heading_without_newline() {
         let doc = parse("\n* Heading\n*** Sub-heading\n* heading 2");
         let [_, _, third] = exactly(headlines(&doc));
@@ -409,7 +387,6 @@ mod cache_headline {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn indented_text_stays_in_heading() {
         let doc = parse("\n* Heading\n*** Sub-heading\n heading 2");
         let [first, _] = exactly(headlines(&doc));
@@ -417,7 +394,6 @@ mod cache_headline {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn nested_sibling_levels() {
         let doc = parse(
             "\n* Heading\n*** Sub-heading\n** heading 2\n*** Sub-heading 2\n*** Sub-heading 3\n",
@@ -440,7 +416,6 @@ mod cache_headline {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn incomplete_drawer_is_text() {
         let doc = parse("blah\n:DRAWER:\n");
         assert!(elements!(&doc, E::Drawer { .. }).is_empty());
@@ -449,7 +424,6 @@ mod cache_headline {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn embedded_stars_are_text() {
         let doc = parse("\n* 1\n** 1-1\na\nFOO** 1-2\na\n");
         let [first, second] = exactly(headlines(&doc));
@@ -461,7 +435,6 @@ mod cache_headline {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn newline_restores_subheading() {
         let doc = parse("\n* 1\n** 1-1\na\nFOO\n** 1-2\na\n");
         let [first, second, third] = exactly(headlines(&doc));

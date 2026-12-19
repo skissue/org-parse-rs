@@ -58,7 +58,6 @@ mod org_data_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn document_property() {
         let doc = parse(":PROPERTIES:\n:FOO: bar\n:END:");
         assert_eq!(
@@ -68,7 +67,6 @@ mod org_data_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn property_after_comment() {
         let doc = parse("# comment\n:PROPERTIES:\n:FOO: bar\n:END:");
         assert_eq!(
@@ -78,7 +76,6 @@ mod org_data_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn property_after_blank() {
         let doc = parse("\n:PROPERTIES:\n:FOO: bar\n:END:");
         assert_eq!(
@@ -301,7 +298,6 @@ mod headline_properties {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn uppercase_keys() {
         let doc = parse("* Headline\n:PROPERTIES:\n:foo: bar\n:END:");
         let [headline] = exactly(headlines(&doc));
@@ -359,7 +355,6 @@ mod headline_properties {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn incomplete_drawer() {
         let doc = parse("* Headline\n:PROPERTIES:\n:foo: bar");
         let [headline] = exactly(headlines(&doc));

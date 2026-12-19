@@ -2,6 +2,7 @@
 //! Spans are half-open UTF-8 byte ranges into [`Document::source`].
 
 mod ast;
+mod elements;
 mod inline;
 mod outline;
 mod time;
@@ -52,34 +53,10 @@ impl<'s> Parser<'s, '_> {
     fn span(&self, part: &str) -> Range<usize> {
         self.source.substr_range(part).expect("source slice").into()
     }
-
-    fn elements(&self, text: &'s str) -> Vec<Element<'s>> {
-        let mut rest = text;
-        let mut elements = Vec::new();
-        while !rest.is_empty() {
-            let len = rest
-                .split_inclusive('\n')
-                .take_while(|line| !blank(line))
-                .map(str::len)
-                .sum();
-            let (paragraph, tail) = rest.split_at(len);
-            let after = skip_blank(tail);
-            elements.push(Element {
-                span: self.span(&rest[..rest.len() - after.len()]),
-                post_blank: tail[..tail.len() - after.len()]
-                    .split_inclusive('\n')
-                    .count(),
-                affiliated: Vec::new(),
-                kind: ElementKind::Paragraph(self.objects(paragraph, Context::Standard)),
-            });
-            rest = after;
-        }
-        elements
-    }
 }
 
-fn blank(line: &str) -> bool {
-    line.trim_matches([' ', '\t', '\n']).is_empty()
+fn first_line(text: &str) -> &str {
+    text.split_inclusive('\n').next().unwrap_or(text)
 }
 
 fn skip_blank(text: &str) -> &str {

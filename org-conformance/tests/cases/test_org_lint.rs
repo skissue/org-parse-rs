@@ -5,7 +5,6 @@ mod orphaned_affiliated_keywords {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn standalone_name() {
         let doc = parse("#+name: foo");
         let [(key, value)] =
@@ -81,7 +80,6 @@ mod obsolete_properties_drawer {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn under_headline() {
         let doc = parse("\n* H\n:PROPERTIES:\n:SOMETHING: foo\n:END:");
         let [headline] = exactly(headlines(&doc));
@@ -111,7 +109,6 @@ mod obsolete_properties_drawer {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn document_property() {
         let doc = parse(":PROPERTIES:\n:SOMETHING: foo\n:END:");
         assert_eq!(
@@ -122,7 +119,6 @@ mod obsolete_properties_drawer {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn after_comment() {
         let doc = parse("# Comment\n:PROPERTIES:\n:SOMETHING: foo\n:END:");
         assert_eq!(
@@ -133,7 +129,6 @@ mod obsolete_properties_drawer {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn after_body() {
         let doc = parse("\n* H\nParagraph\n:PROPERTIES:\n:SOMETHING: foo\n:END:");
         let [name] = exactly(elements!(&doc, E::Drawer { name, .. } => *name));
@@ -142,7 +137,6 @@ mod obsolete_properties_drawer {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn malformed_property() {
         let doc = parse("\n* H\n:PROPERTIES:\nThis is not a node property\n:END:");
         let [name] = exactly(elements!(&doc, E::Drawer { name, .. } => *name));
@@ -151,7 +145,6 @@ mod obsolete_properties_drawer {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn after_preamble_text() {
         let doc = parse("Paragraph\n:PROPERTIES:\n:FOO: bar\n:END:");
         let [name] = exactly(elements!(&doc, E::Drawer { name, .. } => *name));
@@ -215,7 +208,6 @@ mod incomplete_drawer {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn missing_end() {
         let doc = parse(":DRAWER:");
         assert!(elements!(&doc, E::Drawer { .. }).is_empty());
@@ -223,7 +215,6 @@ mod incomplete_drawer {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn nested_opener_is_text() {
         let doc = parse(":DRAWER:\n:ODD:\n:END:");
         let [(body, name)] = exactly(elements!(&doc, E::Drawer { name, body } => (body, *name)));
@@ -232,7 +223,6 @@ mod incomplete_drawer {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn empty_drawer() {
         let doc = parse(":DRAWER:\n:END:");
         let [(body, name)] = exactly(elements!(&doc, E::Drawer { name, body } => (body, *name)));
@@ -246,7 +236,6 @@ mod indented_diary_sexp {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn indented_is_paragraph() {
         let doc = parse("  %%(foo)");
         assert!(elements!(&doc, E::DiarySexp(_)).is_empty());
@@ -254,7 +243,6 @@ mod indented_diary_sexp {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn at_column_zero() {
         let doc = parse("%%(foo)");
         assert_eq!(elements!(&doc, E::DiarySexp(_)).len(), 1);
@@ -287,7 +275,6 @@ mod invalid_keyword_syntax {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn missing_colon() {
         let doc = parse("#+keyword");
         assert!(elements!(&doc, E::Keyword { .. }).is_empty());
@@ -295,7 +282,6 @@ mod invalid_keyword_syntax {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn empty_value() {
         let doc = parse("#+keyword:");
         let [(key, value)] =
@@ -310,7 +296,6 @@ mod spurious_colons {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn two_tags() {
         let doc = parse("* H :tag:tag2:");
         let [headline] = exactly(headlines(&doc));
@@ -318,7 +303,6 @@ mod spurious_colons {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn empty_middle_tag() {
         let doc = parse("* H :tag::tag2:");
         let [headline] = exactly(headlines(&doc));
@@ -326,7 +310,6 @@ mod spurious_colons {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn empty_last_tag() {
         let doc = parse("* H :tag::");
         let [headline] = exactly(headlines(&doc));

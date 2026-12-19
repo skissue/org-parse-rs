@@ -5,7 +5,6 @@ mod at_property_p {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn under_heading() {
         let doc = parse("* H\n:PROPERTIES:\n:PROP: t\n:END:\n");
         let [(node_property, parent)] =
@@ -22,7 +21,6 @@ mod at_property_p {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn at_document_start() {
         let doc = parse(":PROPERTIES:\n:PROP: t\n:END:\n");
         let [(node_property, parent)] =
@@ -44,7 +42,6 @@ mod at_property_drawer_p {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn under_heading() {
         let doc = parse("* H\n:PROPERTIES:\n:PROP: t\n:END:\n");
         let [(property_drawer, props)] = exactly(
@@ -55,7 +52,6 @@ mod at_property_drawer_p {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn at_document_start() {
         let doc = parse(":PROPERTIES:\n:PROP: t\n:END:\n");
         let [node_property] = exactly(nodes!(&doc, Node::Property));
@@ -68,7 +64,6 @@ mod at_property_drawer_p {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn unclosed_drawer() {
         let doc = parse(":PROPERTIES:\n:PROP: t\n");
         assert!(nodes!(&doc, Node::Property).is_empty());
@@ -76,7 +71,6 @@ mod at_property_drawer_p {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn tab_before_value() {
         let doc = parse(":PROPERTIES:\n:PROP:\tt\n:END:\n");
         let [node_property] = exactly(nodes!(&doc, Node::Property));
@@ -90,7 +84,6 @@ mod get_property_block {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn empty_before_heading() {
         let doc = parse(":PROPERTIES:\n:END:\n* H\n");
         let [(property_drawer, props)] = exactly(
@@ -103,7 +96,6 @@ mod get_property_block {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn empty_at_document_start() {
         let doc = parse(":PROPERTIES:\n:END:\n");
         let [(property_drawer, props)] = exactly(
@@ -114,7 +106,6 @@ mod get_property_block {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn after_comment() {
         let doc = parse("# C\n:PROPERTIES:\n:END:\n");
         let [(property_drawer, props)] = exactly(
@@ -125,7 +116,6 @@ mod get_property_block {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn after_two_comments() {
         let doc = parse("# C\n# C\n:PROPERTIES:\n:END:\n");
         let [(property_drawer, props)] = exactly(
@@ -136,7 +126,6 @@ mod get_property_block {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn trailing_colon_in_value() {
         let doc = parse("# C\n:PROPERTIES:\n:KEY: V:\n:END:\n");
         let [node_property] = exactly(nodes!(&doc, Node::Property));
@@ -148,7 +137,6 @@ mod get_property_block {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn after_blank() {
         let doc = parse("\n:PROPERTIES:\n:END:\n");
         let [(property_drawer, props)] = exactly(
@@ -159,7 +147,6 @@ mod get_property_block {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn under_heading() {
         let doc = parse("* H\n:PROPERTIES:\n:END:\n");
         let [(property_drawer, props)] = exactly(
@@ -528,7 +515,6 @@ mod get_tags {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn single() {
         let doc = parse("* Test :foo:");
         let [headline] = exactly(headlines(&doc));
@@ -536,7 +522,6 @@ mod get_tags {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn multiple() {
         let doc = parse("* Test :foo:bar:");
         let [headline] = exactly(headlines(&doc));
@@ -552,7 +537,6 @@ mod get_tags {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn no_tags() {
         let doc = parse("* Test");
         let [headline] = exactly(headlines(&doc));
@@ -560,7 +544,6 @@ mod get_tags {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn no_inherited_tags() {
         let doc = parse("* H0 :foo:\n* H1 :tag:\n** H2");
         let [first, second, third] = exactly(headlines(&doc));
@@ -572,7 +555,6 @@ mod get_tags {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn child_has_own_tag() {
         let doc = parse("* H1 :foo:\n** H2 :bar:");
         let [(first, _), (second, second_parent)] =
@@ -583,7 +565,6 @@ mod get_tags {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn multiple_parent_tags() {
         let doc = parse("* H1 :foo:bar:\n** H2 :baz:");
         let [(first, _), (second, second_parent)] =
@@ -594,7 +575,6 @@ mod get_tags {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn sibling_tags() {
         let doc = parse("* H1 :foo:\n* H2 :bar:");
         let [(first, _), (second, second_parent)] =
@@ -605,7 +585,6 @@ mod get_tags {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn file_tags_stay_separate() {
         let doc = parse("#+filetags: a\n* Level 1 :b:\n** Level 2 :c:\n*** Level 3 :d:\n");
         let [first, second, third] = exactly(headlines(&doc));
@@ -619,7 +598,6 @@ mod get_tags {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn tag_only_has_empty_text() {
         let doc = parse("* :tag:");
         let [headline] = exactly(headlines(&doc));
