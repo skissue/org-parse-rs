@@ -325,3 +325,51 @@ fn extra_citation_separators_preserve_affixes_and_trailing_text() {
     assert_objects!(first_suffix, [O::Text(" @x")]);
     assert_objects!(second_prefix, [O::Text("middle;")]);
 }
+
+#[test]
+fn table_formula_outside_the_item_is_also_a_section_keyword() {
+    let doc = parse("- item\n  | x |\n#+TBLFM: v");
+    let [item] = exactly(items(&doc));
+    assert_eq!(item.span.end, 15);
+    let [table] = exactly(elements!(&doc, E::Table { .. }));
+    let E::Table { contents, formulas } = &table.kind else {
+        panic!()
+    };
+    assert_eq!(rows(contents).last().unwrap().span.end, 15);
+    assert_eq!(formulas.as_slice(), ["v"]);
+    assert_eq!(table.span, 7..25);
+    let [(key, value, parent)] = exactly(nodes!(&doc,
+        (Node::Element(Element { kind: E::Keyword { key, value }, .. }), parent) => (key, *value, parent)));
+    assert!(matches!(parent, Node::Section(_)));
+    assert_eq!(key, "TBLFM");
+    assert_eq!(value, "v");
+}
+
+#[test]
+fn space_only_first_line_stays_in_the_block_paragraph() {
+    let doc = parse("#+begin_quote\n  \nBody\n#+end_quote");
+    let section = doc.preamble.unwrap();
+    let ElementKind::QuoteBlock(body) = &section.elements[0].kind else {
+        panic!()
+    };
+    let [paragraph] = &body.elements[..] else {
+        panic!()
+    };
+    assert_eq!(paragraph.post_blank, 0);
+    assert!(
+        matches!(&paragraph.kind, ElementKind::Paragraph(p) if matches!(p[0].kind, ObjectKind::Text("  \nBody\n")))
+    );
+}
+
+#[test]
+fn list_counter_prefix_ignores_case() {
+    let doc = parse("1. [@START:3] item");
+    let [item] = exactly(items(&doc));
+    assert_eq!(item.counter, Some(3));
+    let [paragraph] = exactly(elements!(&doc, E::Paragraph(_)));
+    assert_eq!(paragraph.span.start, 14);
+    let E::Paragraph(contents) = &paragraph.kind else {
+        panic!()
+    };
+    assert_objects!(contents, [O::Text("item")]);
+}

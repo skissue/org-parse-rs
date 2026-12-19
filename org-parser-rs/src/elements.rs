@@ -41,8 +41,7 @@ impl<'s> Parser<'s, '_> {
                     // must be recognized under exactly the same bounds, only once.
                     let first = first_line(body);
                     let mut len = first.len();
-                    let empty = first.trim_matches([' ', '\t', '\n']).is_empty();
-                    while !empty && len < body.len() {
+                    while first != "\n" && len < body.len() {
                         let tail = &body[len..];
                         let line = first_line(tail);
                         if line.trim_matches([' ', '\t', '\n']).is_empty()
@@ -66,16 +65,17 @@ impl<'s> Parser<'s, '_> {
             {
                 body.pre_blank += affiliated.len();
             }
-            let tail = &body[len..];
-            let after = skip_blank(tail);
-            let blank_start = if matches!(kind, Kind::Paragraph(_))
-                && body[..len].trim_matches([' ', '\t', '\n']).is_empty()
-            {
+            // An out-of-item table formula extends the table span, not the item.
+            let consumed = len.min(body.len());
+            let after = skip_blank(&body[consumed..]);
+            let mut span = self.span(&text[..text.len() - after.len()]);
+            span.end += len - consumed;
+            let blank_start = if matches!(kind, Kind::Paragraph(_)) && body.starts_with('\n') {
                 0
             } else if matches!(kind, Kind::BabelCall { .. }) {
                 first_line(body).len()
             } else {
-                len
+                consumed
             };
             let post_blank = body[blank_start..body.len() - after.len()]
                 .split_inclusive('\n')
@@ -86,7 +86,7 @@ impl<'s> Parser<'s, '_> {
                 _ => Position::Body,
             };
             elements.push(Element {
-                span: self.span(&text[..text.len() - after.len()]),
+                span,
                 post_blank,
                 affiliated,
                 kind,

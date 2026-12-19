@@ -48,7 +48,10 @@ impl<'s> Parser<'s, '_> {
             Table::Org(rows)
         };
         let mut formulas = Vec::new();
-        for line in text[len..].split_inclusive('\n') {
+        // Org bounds the rows by their container, but reads consecutive
+        // formulas even when the first one is outside the enclosing item.
+        let row_end = self.span(&text[..len]).end;
+        for line in self.source[row_end..].split_inclusive('\n') {
             let Some((key, value)) = line.trim_start_matches([' ', '\t']).split_once(": ") else {
                 break;
             };

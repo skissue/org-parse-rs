@@ -31,7 +31,11 @@ pub(super) fn bullet(line: &str) -> Option<&str> {
 
 fn counter(text: &str) -> Option<(usize, &str)> {
     let (value, after) = text.strip_prefix("[@")?.split_once(']')?;
-    let value = value.strip_prefix("start:").unwrap_or(value);
+    let value = match value.split_once(':') {
+        Some((prefix, number)) if prefix.eq_ignore_ascii_case("start") => number,
+        Some(_) => return None,
+        None => value,
+    };
     let number = match value.as_bytes() {
         [letter] if letter.is_ascii_alphabetic() => {
             (letter.to_ascii_uppercase() - b'A' + 1) as usize
