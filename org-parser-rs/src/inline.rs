@@ -100,18 +100,38 @@ impl<'s> Parser<'s, '_> {
                 || after.starts_with(|c: char| c.is_whitespace() || "-.,;:!?'\")}\\[".contains(c));
             (boundary && !before.is_empty() && !before.ends_with(char::is_whitespace)).then_some(i)
         })?;
-        let value = &inner[..end];
-        let contents = || self.objects(value, Context::Standard);
-        let kind = match marker {
-            '*' => Kind::Bold(contents()),
-            '/' => Kind::Italic(contents()),
-            '+' => Kind::StrikeThrough(contents()),
-            '_' => Kind::Underline(contents()),
-            '=' => Kind::Verbatim(value),
-            '~' => Kind::Code(value),
+        let mut value = &inner[..end];
+        let wrap = match marker {
+            '*' => Kind::Bold,
+            '/' => Kind::Italic,
+            '+' => Kind::StrikeThrough,
+            '_' => Kind::Underline,
+            '=' => return Some((Kind::Verbatim(value), end + 2)),
+            '~' => return Some((Kind::Code(value), end + 2)),
             _ => unreachable!(),
         };
-        Some((kind, end + 2))
+        // The outermost match already ruled out earlier closers. Peel runs
+        // such as ___word___ without searching or recursing for each pair.
+        let mut depth = 0;
+        while let Some(body) = value
+            .strip_prefix(marker)
+            .and_then(|s| s.strip_suffix(marker))
+            && !body.is_empty()
+            && !body.starts_with(char::is_whitespace)
+            && !body.ends_with(char::is_whitespace)
+        {
+            value = body;
+            depth += 1;
+        }
+        let mut contents = self.objects(value, Context::Standard);
+        for i in (0..depth).rev() {
+            contents = vec![Object {
+                span: self.span(&inner[i..end - i]),
+                post_blank: 0,
+                kind: wrap(contents),
+            }];
+        }
+        Some((wrap(contents), end + 2))
     }
 
     fn script(&self, text: &'s str, prev: Option<char>) -> Match<'s> {
@@ -182,10 +202,16 @@ fn statistics_cookie(text: &str) -> Match<'_> {
 }
 
 fn export_snippet(text: &str) -> Match<'_> {
-    let (backend, body) = text.strip_prefix("@@")?.split_once(':')?;
-    if backend.is_empty() || !backend.chars().all(|c| c.is_alphanumeric() || c == '-') {
+    let rest = text.strip_prefix("@@")?;
+    let len = rest
+        .bytes()
+        .take_while(|b| b.is_ascii_alphanumeric() || *b == b'-')
+        .count();
+    if len == 0 {
         return None;
     }
+    let backend = &rest[..len];
+    let body = rest[len..].strip_prefix(':')?;
     let (value, tail) = body.split_once("@@")?;
     Some((
         Kind::ExportSnippet { backend, value },
@@ -195,15 +221,14 @@ fn export_snippet(text: &str) -> Match<'_> {
 
 fn macro_call(text: &str) -> Match<'_> {
     let rest = text.strip_prefix("{{{")?;
-    let name_end = rest.find(['(', '}'])?;
-    let (name, rest) = rest.split_at(name_end);
-    if !name.starts_with(char::is_alphabetic)
-        || !name
-            .chars()
-            .all(|c| c.is_alphanumeric() || "-_".contains(c))
-    {
+    if !rest.as_bytes().first()?.is_ascii_alphabetic() {
         return None;
     }
+    let len = rest
+        .bytes()
+        .take_while(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+        .count();
+    let (name, rest) = rest.split_at(len);
     let (args, tail) = if let Some(args) = rest.strip_prefix('(') {
         let (args, tail) = args.split_once(")}}}")?;
         (macro_arguments(args), tail)

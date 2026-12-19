@@ -46,3 +46,50 @@ fn leading_crlf_does_not_belong_to_the_section() {
         matches!(&section.elements[0].kind, ElementKind::Paragraph(p) if matches!(p[0].kind, ObjectKind::Text("é")))
     );
 }
+
+#[test]
+fn dollar_boundary_preserves_the_following_display_math() {
+    let doc = parse("$α$+1 $α$$β$$");
+    let section = doc.preamble.unwrap();
+    let ElementKind::Paragraph(p) = &section.elements[0].kind else {
+        panic!()
+    };
+    assert_eq!(p.len(), 2);
+    assert!(matches!(p[0].kind, ObjectKind::Text("$α$+1 $α")));
+    assert!(matches!(p[1].kind, ObjectKind::LatexFragment("$$β$$")));
+}
+
+#[test]
+fn invalid_macro_and_backend_names_leave_nested_markup_visible() {
+    let doc = parse("{{{mé(*β*)}}} @@é: *β* @@");
+    let section = doc.preamble.unwrap();
+    let ElementKind::Paragraph(p) = &section.elements[0].kind else {
+        panic!()
+    };
+    assert_eq!(
+        p.iter()
+            .filter(|o| matches!(o.kind, ObjectKind::Bold(_)))
+            .count(),
+        2
+    );
+}
+
+#[test]
+fn long_underline_runs_preserve_each_level() {
+    let markers = "_".repeat(2048);
+    let source = format!("{markers}é{markers}");
+    let doc = parse(&source);
+    let section = doc.preamble.unwrap();
+    let ElementKind::Paragraph(p) = &section.elements[0].kind else {
+        panic!()
+    };
+    let mut node = &p[0];
+    for depth in 0..markers.len() {
+        assert_eq!(node.span, depth..source.len() - depth);
+        let ObjectKind::Underline(children) = &node.kind else {
+            panic!()
+        };
+        node = &children[0];
+    }
+    assert!(matches!(node.kind, ObjectKind::Text("é")));
+}

@@ -74,7 +74,8 @@ pub(super) fn dollar(text: &str, prev: Option<char>) -> Match<'_> {
         if prev == Some('$')
             || body.starts_with([' ', '\t', '\n', ',', '.', ';'])
             || body.ends_with([' ', '\t', '\n', ',', '.'])
-            || tail.starts_with(|c: char| c.is_alphanumeric() || c == '_')
+            || tail
+                .starts_with(|c: char| !c.is_whitespace() && !"!\"#'(),.:;<>?@[]^`{}".contains(c))
         {
             return None;
         }
