@@ -837,6 +837,77 @@ fn an_abbreviation_can_fail_inside_radio_target_markup() {
 }
 
 #[test]
+fn radio_discovery_expands_preceding_title_links_before_the_body() {
+    let doc = parse(concat!(
+        "#+LINK: i file:good/%s\n#+LINK: i https://x/%(identity)\n",
+        "* [[i]] <<<r>>>\n[[i:a]]",
+    ));
+    let paths = objects!(&doc, O::Link(link) => link.path.as_ref());
+    assert_eq!(paths, ["good/", "good/a"]);
+}
+
+#[test]
+fn radio_discovery_enters_enclosing_markup_after_loading_all_definitions() {
+    let doc = parse(concat!(
+        "[[i:b]] *[[i]] <<<r>>>* [[i:a]]\n",
+        "#+LINK: i file:good/%s\n#+LINK: i https://x/%(identity)",
+    ));
+    let paths = objects!(&doc, O::Link(link) => link.path.as_ref());
+    assert_eq!(paths, ["good/b", "good/", "good/a"]);
+}
+
+#[test]
+fn radio_discovery_skips_links_in_neighboring_markup_and_after_the_target() {
+    let doc = parse(concat!(
+        "#+LINK: i file:good/%s\n#+LINK: i https://x/%(identity)\n",
+        "[[i:b]] *[[i]]* <<<r>>> [[i]] [[i:a]]",
+    ));
+    let paths = objects!(&doc, O::Link(link) => link.path.as_ref());
+    assert_eq!(paths, ["//x/b", "i", "good/", "good/a"]);
+}
+
+#[test]
+fn radio_discovery_checks_candidates_even_in_code() {
+    let doc = parse(concat!(
+        "#+LINK: i file:good/%s\n#+LINK: i https://x/%(identity)\n",
+        "[[i:b]] [[i]] ~<<<r>>>~ [[i:a]] r",
+    ));
+    assert!(objects!(&doc, O::RadioTarget { .. }).is_empty());
+    let paths = objects!(&doc, O::Link(link) => link.path.as_ref());
+    assert_eq!(paths, ["good/b", "good/", "good/a"]);
+}
+
+#[test]
+fn radio_discovery_ignores_invalid_candidates_and_other_paragraphs() {
+    let doc = parse(concat!(
+        "#+LINK: i file:good/%s\n#+LINK: i https://x/%(identity)\n",
+        "[[i:b]] [[i]] ~<<< r>>>~\n\n<<<r>>> [[i:a]]",
+    ));
+    let paths = objects!(&doc, O::Link(link) => link.path.as_ref());
+    assert_eq!(paths, ["//x/b", "i", "good/a"]);
+}
+
+#[test]
+fn radio_discovery_probes_once_per_occurrence_before_deduplication() {
+    let doc = parse(concat!(
+        "#+LINK: i https://x/%(identity)\n#+LINK: i https://y/%(identity)\n",
+        "[[i:b]] [[i]] <<<r>>> <<<r>>>",
+    ));
+    let paths = objects!(&doc, O::Link(link) => link.path.as_ref());
+    assert_eq!(paths, ["i:b", "i"]);
+}
+
+#[test]
+fn radio_discovery_does_not_retry_a_failed_link_at_one_candidate() {
+    let doc = parse(concat!(
+        "#+LINK: i https://x/%(identity)\n#+LINK: i https://y/%(identity)\n",
+        "[[i:b]] [[i]] <<<r>>> [[i:a]]",
+    ));
+    let paths = objects!(&doc, O::Link(link) => link.path.as_ref());
+    assert_eq!(paths, ["//x/b", "i", "i:a"]);
+}
+
+#[test]
 fn a_disabled_local_abbreviation_exposes_the_configured_default_before_translation() {
     let mut config = Config::default();
     config

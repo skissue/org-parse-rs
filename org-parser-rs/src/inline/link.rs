@@ -292,7 +292,7 @@ fn radio_match<'s>(text: &'s str, target: &str) -> Option<&'s str> {
 }
 
 impl<'s> Parser<'s, '_> {
-    fn expand_link(&mut self, raw: &str) -> Option<String> {
+    pub(crate) fn expand_link(&mut self, raw: &str) -> Option<String> {
         let (name, tag) = match raw.split_once(':') {
             Some((name, tag)) => (name, Some(tag.strip_prefix(':').unwrap_or(tag))),
             None => (raw, None),

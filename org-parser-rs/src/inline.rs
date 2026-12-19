@@ -330,7 +330,7 @@ pub(crate) fn balanced(text: &str, open: char, close: char) -> Option<&str> {
     None
 }
 
-fn target_value<'s>(text: &'s str, closing: &str) -> Option<&'s str> {
+pub(crate) fn target_value<'s>(text: &'s str, closing: &str) -> Option<&'s str> {
     let (value, tail) = text.split_at(text.find(['<', '>', '\n', '\r'])?);
     (!value.is_empty() && value.trim_matches([' ', '\t']) == value && tail.starts_with(closing))
         .then_some(value)

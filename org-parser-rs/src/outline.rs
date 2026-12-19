@@ -1,10 +1,13 @@
 use crate::elements::{Position, keyword};
+use crate::inline::target_value;
 use crate::syntax::{case_fold, is_alnum};
 use crate::{
-    AffiliatedKind, Context, Document, Element, ElementKind, Heading, Headline, Object, ObjectKind,
-    Parser, RowKind, Section, Table, Todo, skip_blank,
+    AffiliatedKind, Context, Document, Element, ElementKind, Heading, Headline, LinkFormat, Object,
+    ObjectKind, Parser, RowKind, Section, Table, Todo, skip_blank,
 };
-use std::{cmp::Reverse, collections::VecDeque, iter::Peekable, num::NonZeroUsize};
+use std::{
+    borrow::Cow, cmp::Reverse, collections::VecDeque, iter::Peekable, num::NonZeroUsize, ops::Range,
+};
 
 fn todo_key(key: &str) -> bool {
     ["TODO", "SEQ_TODO", "TYP_TODO"]
@@ -59,10 +62,16 @@ fn priority(text: &str) -> (Option<usize>, &str) {
     (None, text)
 }
 
-// Discovery records radio targets. Resolution defers headline and inline
-// task titles until all body links have used the abbreviation table.
+struct Discovery<'s> {
+    targets: Vec<&'s str>,
+    // From the bracket link's start through the end of its sibling group.
+    probes: Option<Vec<(Range<usize>, Cow<'s, str>)>>,
+}
+
+// Resolution defers headline and inline task titles until all body links
+// have used the abbreviation table.
 enum Pass<'a, 'tree, 's> {
-    Settings(&'a mut Vec<&'s str>),
+    Settings(&'a mut Discovery<'s>),
     Links(&'a mut VecDeque<&'tree mut [Object<'s>]>),
 }
 
@@ -73,7 +82,10 @@ impl<'s> Parser<'s, '_> {
         let mut start = 0;
         let mut end = 0;
         let mut candidate = false;
-        let mut targets = Vec::new();
+        let mut discovery = Discovery {
+            targets: Vec::new(),
+            probes: self.source.contains("<<<").then(Vec::new),
+        };
         for line in self.source.split_inclusive('\n').chain([""]) {
             let level = self.headline_level(line);
             if line.is_empty() || level.is_some() {
@@ -85,13 +97,13 @@ impl<'s> Parser<'s, '_> {
                 if candidate
                     && let Some(mut section) = self.section(&self.source[start..end], position)
                 {
-                    self.visit_elements(&mut section.elements, &mut Pass::Settings(&mut targets));
+                    self.visit_elements(&mut section.elements, &mut Pass::Settings(&mut discovery));
                 }
                 if let Some(level) = level
                     && line.contains("<<<")
                 {
                     let mut heading = self.heading(line.trim_end_matches('\n'), level);
-                    self.visit_objects(&mut heading.title, &mut Pass::Settings(&mut targets));
+                    self.visit_objects(&mut heading.title, &mut Pass::Settings(&mut discovery));
                 }
                 candidate = false;
                 start = end + line.len();
@@ -103,8 +115,37 @@ impl<'s> Parser<'s, '_> {
             }
             end += line.len();
         }
+        // Org asks for the context at the final '>' of every candidate,
+        // even one inside code. Only links on the way to that position can
+        // disable abbreviations. All definitions are available by this point.
+        if let Some(probes) = discovery.probes
+            && self
+                .abbreviations
+                .values()
+                .flatten()
+                .any(|v| v.contains("%("))
+        {
+            let mut probes = probes.into_iter().peekable();
+            let mut active = Vec::new();
+            for (at, _) in self.source.match_indices('<') {
+                let Some(value) = self.source[at..]
+                    .strip_prefix("<<<")
+                    .and_then(|s| target_value(s, ">>>"))
+                else {
+                    continue;
+                };
+                let pos = self.span(value).end + 2;
+                while let Some((range, raw)) = probes.next_if(|(r, _)| r.start <= pos) {
+                    active.push((range.end, raw));
+                }
+                active.retain(|(end, _)| pos < *end);
+                for (_, raw) in &active {
+                    self.expand_link(raw);
+                }
+            }
+        }
         // Enable matching only after discovery, so links cannot hide targets.
-        for value in targets.into_iter().rev() {
+        for value in discovery.targets.into_iter().rev() {
             let initial = case_fold(value.chars().next().unwrap());
             self.radio_targets.entry(initial).or_default().push(value);
         }
@@ -128,12 +169,16 @@ impl<'s> Parser<'s, '_> {
 
     fn visit_objects(&mut self, objects: &mut [Object<'s>], pass: &mut Pass<'_, '_, 's>) {
         use ObjectKind as O;
-        let mut pending: Vec<_> = objects.iter_mut().rev().collect();
-        while let Some(object) = pending.pop() {
+        let mut pending = vec![objects.iter_mut()];
+        while let Some(siblings) = pending.last_mut() {
+            let Some(object) = siblings.next() else {
+                pending.pop();
+                continue;
+            };
             match &mut object.kind {
                 O::RadioTarget { value, contents } => match pass {
-                    Pass::Settings(targets) => targets.push(value),
-                    Pass::Links(_) => pending.extend(contents.iter_mut().rev()),
+                    Pass::Settings(discovery) => discovery.targets.push(value),
+                    Pass::Links(_) => pending.push(contents.iter_mut()),
                 },
                 O::Bold(children)
                 | O::Italic(children)
@@ -145,13 +190,25 @@ impl<'s> Parser<'s, '_> {
                     definition: Some(children),
                     ..
                 } => {
-                    pending.extend(children.iter_mut().rev());
+                    pending.push(children.iter_mut());
                 }
                 O::Link(link) => {
-                    if matches!(pass, Pass::Links(_)) {
-                        self.resolve_link(link);
+                    match pass {
+                        Pass::Settings(discovery) => {
+                            if link.format == LinkFormat::Bracket
+                                && let Some(probes) = &mut discovery.probes
+                            {
+                                let end = siblings
+                                    .as_slice()
+                                    .last()
+                                    .map_or(object.span.end, |last| last.span.end);
+                                probes
+                                    .push((object.span.start..end, std::mem::take(&mut link.raw)));
+                            }
+                        }
+                        Pass::Links(_) => self.resolve_link(link),
                     }
-                    pending.extend(link.contents.iter_mut().rev());
+                    pending.push(link.contents.iter_mut());
                 }
                 // Citation affixes don't define radio targets. Org parses
                 // both common affixes before the individual references.
@@ -161,13 +218,13 @@ impl<'s> Parser<'s, '_> {
                     contents,
                     ..
                 } if matches!(pass, Pass::Links(_)) => {
-                    pending.extend(contents.iter_mut().rev());
-                    pending.extend(suffix.iter_mut().rev());
-                    pending.extend(prefix.iter_mut().rev());
+                    pending.push(contents.iter_mut());
+                    pending.push(suffix.iter_mut());
+                    pending.push(prefix.iter_mut());
                 }
                 O::CitationReference { prefix, suffix, .. } => {
-                    pending.extend(suffix.iter_mut().rev());
-                    pending.extend(prefix.iter_mut().rev());
+                    pending.push(suffix.iter_mut());
+                    pending.push(prefix.iter_mut());
                 }
                 _ => {}
             }
