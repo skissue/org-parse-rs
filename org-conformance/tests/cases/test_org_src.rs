@@ -8,8 +8,10 @@ mod preserve_syntax_table {
     #[ignore = "parser pending"]
     fn inline_xml_with_extra_angle_bracket() {
         let doc = parse("src_nxml{<root>></root>}");
-        let [inline_src_block] = exactly(&doc.inline_src_blocks);
-        assert_eq!(inline_src_block.language, "nxml");
-        assert_eq!(inline_src_block.value, "<root>></root>");
+        let [(language, value)] = exactly(
+            objects!(&doc, O::InlineSrcBlock { language, value, .. } => (*language, *value)),
+        );
+        assert_eq!(language, "nxml");
+        assert_eq!(value, "<root>></root>");
     }
 }

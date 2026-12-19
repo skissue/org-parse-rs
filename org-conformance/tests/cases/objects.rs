@@ -8,18 +8,15 @@ mod bold_parser {
     #[ignore = "parser pending"]
     fn single_line() {
         let doc = parse("*bold*");
-        assert_eq!(doc.bold_spans.len(), 1);
+        assert_eq!(objects!(&doc, O::Bold(_)).len(), 1);
     }
 
     #[test]
     #[ignore = "parser pending"]
     fn multiline() {
         let doc = parse("*first line\nsecond line*");
-        let [bold] = exactly(&doc.bold_spans);
-        assert_eq!(
-            bold.contents,
-            [Inline::Text("first line\nsecond line".into())]
-        );
+        let [contents] = exactly(objects!(&doc, O::Bold(contents) => contents));
+        assert_objects!(contents, [O::Text("first line\nsecond line")]);
     }
 }
 
@@ -31,15 +28,15 @@ mod code_parser {
     #[ignore = "parser pending"]
     fn single_line() {
         let doc = parse("~code~");
-        assert_eq!(doc.code_spans.len(), 1);
+        assert_eq!(objects!(&doc, O::Code(_)).len(), 1);
     }
 
     #[test]
     #[ignore = "parser pending"]
     fn multiline() {
         let doc = parse("~first line\nsecond line~");
-        let [code] = exactly(&doc.code_spans);
-        assert_eq!(code.value, "first line\nsecond line");
+        let [value] = exactly(objects!(&doc, O::Code(value) => *value));
+        assert_eq!(value, "first line\nsecond line");
     }
 }
 
@@ -51,18 +48,15 @@ mod italic_parser {
     #[ignore = "parser pending"]
     fn single_line() {
         let doc = parse("/italic/");
-        assert_eq!(doc.italic_spans.len(), 1);
+        assert_eq!(objects!(&doc, O::Italic(_)).len(), 1);
     }
 
     #[test]
     #[ignore = "parser pending"]
     fn multiline() {
         let doc = parse("/first line\nsecond line/");
-        let [italic] = exactly(&doc.italic_spans);
-        assert_eq!(
-            italic.contents,
-            [Inline::Text("first line\nsecond line".into())]
-        );
+        let [contents] = exactly(objects!(&doc, O::Italic(contents) => contents));
+        assert_objects!(contents, [O::Text("first line\nsecond line")]);
     }
 }
 
@@ -74,18 +68,15 @@ mod strike_through_parser {
     #[ignore = "parser pending"]
     fn single_line() {
         let doc = parse("+strike-through+");
-        assert_eq!(doc.strike_through_spans.len(), 1);
+        assert_eq!(objects!(&doc, O::StrikeThrough(_)).len(), 1);
     }
 
     #[test]
     #[ignore = "parser pending"]
     fn multiline() {
         let doc = parse("+first line\nsecond line+");
-        let [strike_through] = exactly(&doc.strike_through_spans);
-        assert_eq!(
-            strike_through.contents,
-            [Inline::Text("first line\nsecond line".into())]
-        );
+        let [contents] = exactly(objects!(&doc, O::StrikeThrough(contents) => contents));
+        assert_objects!(contents, [O::Text("first line\nsecond line")]);
     }
 }
 
@@ -97,40 +88,45 @@ mod underline_parser {
     #[ignore = "parser pending"]
     fn single_line() {
         let doc = parse("_underline_");
-        assert_eq!(doc.underline_spans.len(), 1);
+        assert_eq!(objects!(&doc, O::Underline(_)).len(), 1);
     }
 
     #[test]
     #[ignore = "parser pending"]
     fn multiline() {
         let doc = parse("_first line\nsecond line_");
-        let [underline] = exactly(&doc.underline_spans);
-        assert_eq!(
-            underline.contents,
-            [Inline::Text("first line\nsecond line".into())]
-        );
+        let [contents] = exactly(objects!(&doc, O::Underline(contents) => contents));
+        assert_objects!(contents, [O::Text("first line\nsecond line")]);
     }
 
     #[test]
     #[ignore = "parser pending"]
     fn nested() {
         let doc = parse("__test__");
-        let [_, second] = exactly(&doc.underline_spans);
-        assert_eq!(second.parent, Kind::Underline);
+        let [_, second_parent] = exactly(
+            nodes!(&doc, (Node::Object(Object { kind: O::Underline(_), .. }), parent) => parent),
+        );
+        assert!(matches!(
+            second_parent,
+            Node::Object(Object {
+                kind: O::Underline(_),
+                ..
+            })
+        ));
     }
 
     #[test]
     #[ignore = "parser pending"]
     fn after_open_paren() {
         let doc = parse("(_underline_)");
-        assert_eq!(doc.underline_spans.len(), 1);
+        assert_eq!(objects!(&doc, O::Underline(_)).len(), 1);
     }
 
     #[test]
     #[ignore = "parser pending"]
     fn rejects_word_prefix() {
         let doc = parse("x_underline_)");
-        assert!(doc.underline_spans.is_empty());
+        assert!(objects!(&doc, O::Underline(_)).is_empty());
     }
 }
 
@@ -142,15 +138,15 @@ mod verbatim_parser {
     #[ignore = "parser pending"]
     fn single_line() {
         let doc = parse("=verbatim=");
-        assert_eq!(doc.verbatim_spans.len(), 1);
+        assert_eq!(objects!(&doc, O::Verbatim(_)).len(), 1);
     }
 
     #[test]
     #[ignore = "parser pending"]
     fn multiline() {
         let doc = parse("=first line\nsecond line=");
-        let [verbatim] = exactly(&doc.verbatim_spans);
-        assert_eq!(verbatim.value, "first line\nsecond line");
+        let [value] = exactly(objects!(&doc, O::Verbatim(value) => *value));
+        assert_eq!(value, "first line\nsecond line");
     }
 }
 
@@ -162,21 +158,21 @@ mod subscript_parser {
     #[ignore = "parser pending"]
     fn single_character() {
         let doc = parse("a_b");
-        assert_eq!(doc.subscripts.len(), 1);
+        assert_eq!(objects!(&doc, O::Subscript(_)).len(), 1);
     }
 
     #[test]
     #[ignore = "parser pending"]
     fn braced() {
         let doc = parse("a_{b}");
-        assert_eq!(doc.subscripts.len(), 1);
+        assert_eq!(objects!(&doc, O::Subscript(_)).len(), 1);
     }
 
     #[test]
     #[ignore = "parser pending"]
     fn two_subscripts() {
         let doc = parse("a_b and c_d");
-        assert_eq!(doc.subscripts.len(), 2);
+        assert_eq!(objects!(&doc, O::Subscript(_)).len(), 2);
     }
 }
 
@@ -188,21 +184,21 @@ mod superscript_parser {
     #[ignore = "parser pending"]
     fn single_character() {
         let doc = parse("a^b");
-        assert_eq!(doc.superscripts.len(), 1);
+        assert_eq!(objects!(&doc, O::Superscript(_)).len(), 1);
     }
 
     #[test]
     #[ignore = "parser pending"]
     fn braced() {
         let doc = parse("a^{b}");
-        assert_eq!(doc.superscripts.len(), 1);
+        assert_eq!(objects!(&doc, O::Superscript(_)).len(), 1);
     }
 
     #[test]
     #[ignore = "parser pending"]
     fn two_superscripts() {
         let doc = parse("a^b and c^d");
-        assert_eq!(doc.superscripts.len(), 2);
+        assert_eq!(objects!(&doc, O::Superscript(_)).len(), 2);
     }
 }
 
@@ -214,21 +210,21 @@ mod line_break_parser {
     #[ignore = "parser pending"]
     fn two_backslashes() {
         let doc = parse(r"Text \\");
-        assert_eq!(doc.line_breaks.len(), 1);
+        assert_eq!(objects!(&doc, O::LineBreak).len(), 1);
     }
 
     #[test]
     #[ignore = "parser pending"]
     fn trailing_spaces() {
         let doc = parse(r"Text \\  ");
-        assert_eq!(doc.line_breaks.len(), 1);
+        assert_eq!(objects!(&doc, O::LineBreak).len(), 1);
     }
 
     #[test]
     #[ignore = "parser pending"]
     fn rejects_three_backslashes() {
         let doc = parse(r"Text \\\");
-        assert!(doc.line_breaks.is_empty());
+        assert!(objects!(&doc, O::LineBreak).is_empty());
     }
 }
 
@@ -240,14 +236,14 @@ mod statistics_cookie {
     #[ignore = "parser pending"]
     fn fraction() {
         let doc = parse("[1/2]");
-        assert_eq!(doc.statistics_cookies.len(), 1);
+        assert_eq!(objects!(&doc, O::StatisticsCookie(_)).len(), 1);
     }
 
     #[test]
     #[ignore = "parser pending"]
     fn percentage() {
         let doc = parse("[33%]");
-        assert_eq!(doc.statistics_cookies.len(), 1);
+        assert_eq!(objects!(&doc, O::StatisticsCookie(_)).len(), 1);
     }
 }
 
@@ -259,46 +255,46 @@ mod macro_parser {
     #[ignore = "parser pending"]
     fn bare_name() {
         let doc = parse("{{{macro}}}");
-        assert_eq!(doc.macro_calls.len(), 1);
+        assert_eq!(objects!(&doc, O::Macro { .. }).len(), 1);
     }
 
     #[test]
     #[ignore = "parser pending"]
     fn arguments() {
         let doc = parse("{{{macro(arg1,arg2)}}}");
-        assert_eq!(doc.macro_calls.len(), 1);
+        assert_eq!(objects!(&doc, O::Macro { .. }).len(), 1);
     }
 
     #[test]
     #[ignore = "parser pending"]
     fn escaped_comma() {
         let doc = parse(r"{{{macro(arg1\,arg1,arg2)}}}");
-        let [macro_call] = exactly(&doc.macro_calls);
-        assert_eq!(macro_call.args, ["arg1,arg1", "arg2"]);
+        let [args] = exactly(objects!(&doc, O::Macro { args, .. } => args.as_slice()));
+        assert_eq!(args, ["arg1,arg1", "arg2"]);
     }
 
     #[test]
     #[ignore = "parser pending"]
     fn escaped_final_comma() {
         let doc = parse(r"{{{macro(C-\,)}}}");
-        let [macro_call] = exactly(&doc.macro_calls);
-        assert_eq!(macro_call.args, ["C-,"]);
+        let [args] = exactly(objects!(&doc, O::Macro { args, .. } => args.as_slice()));
+        assert_eq!(args, ["C-,"]);
     }
 
     #[test]
     #[ignore = "parser pending"]
     fn escaped_backslash_before_comma() {
         let doc = parse(r"{{{macro(C-\\,)}}}");
-        let [macro_call] = exactly(&doc.macro_calls);
-        assert_eq!(macro_call.args, [r"C-\", ""]);
+        let [args] = exactly(objects!(&doc, O::Macro { args, .. } => args.as_slice()));
+        assert_eq!(args, [r"C-\", ""]);
     }
 
     #[test]
     #[ignore = "parser pending"]
     fn trailing_backslash() {
         let doc = parse(r"{{{macro(\)}}}");
-        let [macro_call] = exactly(&doc.macro_calls);
-        assert_eq!(macro_call.args, [r"\"]);
+        let [args] = exactly(objects!(&doc, O::Macro { args, .. } => args.as_slice()));
+        assert_eq!(args, [r"\"]);
     }
 }
 
@@ -310,9 +306,10 @@ mod export_snippet_parser {
     #[ignore = "parser pending"]
     fn backend_and_contents() {
         let doc = parse("@@backend:contents@@");
-        let [export_snippet] = exactly(&doc.export_snippets);
-        assert_eq!(export_snippet.backend, "backend");
-        assert_eq!(export_snippet.value, "contents");
+        let [(backend, value)] =
+            exactly(objects!(&doc, O::ExportSnippet { backend, value } => (*backend, *value)));
+        assert_eq!(backend, "backend");
+        assert_eq!(value, "contents");
     }
 }
 
@@ -324,49 +321,58 @@ mod entity_parser {
     #[ignore = "parser pending"]
     fn builtin() {
         let doc = parse(r"\sin");
-        assert_eq!(doc.entities.len(), 1);
+        assert_eq!(objects!(&doc, O::Entity { .. }).len(), 1);
     }
 
     #[test]
     #[ignore = "parser pending"]
     fn spaces_after_underscore() {
         let doc = parse(r"\_   Foo");
-        let [entity] = exactly(&doc.entities);
-        assert_eq!(entity.name, "_   ");
+        let [name] = exactly(objects!(&doc, O::Entity { name, .. } => *name));
+        assert_eq!(name, "_   ");
     }
 
     #[test]
     #[ignore = "parser pending"]
     fn spaces_before_braces() {
         let doc = parse(r"\_   {}Foo");
-        let [entity] = exactly(&doc.entities);
-        assert_eq!(entity.name, "_   ");
-        assert!(!entity.use_brackets);
+        let [(braces, name)] =
+            exactly(objects!(&doc, O::Entity { name, braces } => (*braces, *name)));
+        assert_eq!(name, "_   ");
+        assert!(!braces);
     }
 
     #[test]
     #[ignore = "parser pending"]
     fn braced_entity_before_text() {
         let doc = parse(r"\alpha{}text");
-        let [entity] = exactly(&doc.entities);
-        assert!(entity.use_brackets);
+        let [braces] = exactly(objects!(&doc, O::Entity { braces, .. } => *braces));
+        assert!(braces);
     }
 
     #[test]
     #[ignore = "parser pending"]
     fn user_defined() {
         let doc = parse_with(r"\test", Setup::UserEntity);
-        let [entity] = exactly(&doc.entities);
-        assert_eq!(entity.name, "test");
+        let [name] = exactly(objects!(&doc, O::Entity { name, .. } => *name));
+        assert_eq!(name, "test");
     }
 
     #[test]
     #[ignore = "parser pending"]
     fn two_entities_in_bold() {
         let doc = parse(r"*\alpha \beta*");
-        let [first, second] = exactly(&doc.entities);
-        assert_eq!(first.name, "alpha");
-        assert_eq!(second.name, "beta");
-        assert_eq!(second.parent, Kind::Bold);
+        let [(first_name, _), (second_name, second_parent)] = exactly(
+            nodes!(&doc, (Node::Object(Object { kind: O::Entity { name, .. }, .. }), parent) => (*name, parent)),
+        );
+        assert_eq!(first_name, "alpha");
+        assert_eq!(second_name, "beta");
+        assert!(matches!(
+            second_parent,
+            Node::Object(Object {
+                kind: O::Bold(_),
+                ..
+            })
+        ));
     }
 }

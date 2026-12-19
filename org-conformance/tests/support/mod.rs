@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-mod observations;
-pub use observations::{Inline, Kind, Parsed};
+#[path = "../../../org-parser-rs/tests/support/mod.rs"]
+mod ast;
+pub(crate) use ast::*;
 
 /// Buffer-local settings used by the upstream examples.
 pub enum Setup {
-    Default,
     /// Add the user entity `test`, with `test` as its expansion.
     UserEntity,
     /// Replace the built-in entities with a single entry for `foo`.
@@ -24,19 +24,80 @@ pub enum Setup {
 }
 
 #[track_caller]
-pub fn parse(input: &str) -> Parsed {
-    parse_with(input, Setup::Default)
-}
-
-#[track_caller]
-pub fn parse_with(_input: &str, _setup: Setup) -> Parsed {
+pub fn parse(_input: &str) -> Document<'_> {
     todo!("connect org-parser-rs when the parser is implemented")
 }
 
-/// The binding pattern determines the exact number of expected nodes.
 #[track_caller]
-pub fn exactly<T, const N: usize>(nodes: &[T]) -> &[T; N] {
-    nodes
-        .try_into()
-        .unwrap_or_else(|_| panic!("expected {N} nodes, found {}", nodes.len()))
+pub fn parse_with(input: &str, _setup: Setup) -> Document<'_> {
+    parse(input)
+}
+
+pub fn sections<'a>(doc: &'a Document<'_>) -> Vec<&'a Section<'a>> {
+    nodes!(doc, Node::Section)
+}
+
+pub fn section_elements<'a>(section: Option<&'a Section<'_>>) -> &'a [Element<'a>] {
+    section.map_or(&[], |s| &s.elements)
+}
+
+pub fn first_planning<'a>(elements: &'a [Element<'_>]) -> Option<&'a Planning<'a>> {
+    match &elements.first()?.kind {
+        E::Planning(plan) => Some(plan),
+        _ => None,
+    }
+}
+
+pub fn affiliated_name<'a>(element: &'a Element<'_>) -> Option<&'a str> {
+    element.affiliated.iter().rev().find_map(|a| match a.kind {
+        AffiliatedKind::Name(name) => Some(name),
+        _ => None,
+    })
+}
+
+pub fn attributes<'a>(element: &'a Element<'_>, format: &str) -> Vec<&'a str> {
+    element
+        .affiliated
+        .iter()
+        .filter_map(|a| match a.kind {
+            AffiliatedKind::Attribute { backend, value }
+                if backend.eq_ignore_ascii_case(format) =>
+            {
+                Some(value)
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+pub fn captions<'a>(element: &'a Element<'_>) -> Vec<(&'a [Object<'a>], &'a [Object<'a>])> {
+    element
+        .affiliated
+        .iter()
+        .filter_map(|a| match &a.kind {
+            AffiliatedKind::Caption { long, short } => Some((long.as_slice(), short.as_slice())),
+            _ => None,
+        })
+        .collect()
+}
+
+pub fn cells<'a>(row: &'a TableRow<'_>) -> &'a [TableCell<'a>] {
+    match &row.kind {
+        RowKind::Standard(cells) => cells,
+        RowKind::Rule => &[],
+    }
+}
+
+pub fn start_date(timestamp: &Timestamp<'_>) -> Date {
+    match timestamp.start {
+        TimestampStart::Active(date) | TimestampStart::Inactive(date) => date,
+        TimestampStart::Diary(_) => panic!("expected a calendar date"),
+    }
+}
+
+pub fn end_date(timestamp: &Timestamp<'_>) -> Date {
+    match timestamp.end {
+        Some(TimestampEnd::Date(date, _)) => date,
+        _ => start_date(timestamp),
+    }
 }

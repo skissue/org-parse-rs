@@ -8,47 +8,47 @@ mod extract_arguments {
     #[ignore = "parser pending"]
     fn single() {
         let doc = parse("{{{m(a)}}}");
-        let [macro_call] = exactly(&doc.macro_calls);
-        assert_eq!(macro_call.args, ["a"]);
+        let [args] = exactly(objects!(&doc, O::Macro { args, .. } => args.as_slice()));
+        assert_eq!(args, ["a"]);
     }
 
     #[test]
     #[ignore = "parser pending"]
     fn two() {
         let doc = parse("{{{m(a,b)}}}");
-        let [macro_call] = exactly(&doc.macro_calls);
-        assert_eq!(macro_call.args, ["a", "b"]);
+        let [args] = exactly(objects!(&doc, O::Macro { args, .. } => args.as_slice()));
+        assert_eq!(args, ["a", "b"]);
     }
 
     #[test]
     #[ignore = "parser pending"]
     fn empty_middle_argument() {
         let doc = parse("{{{m(a,,b)}}}");
-        let [macro_call] = exactly(&doc.macro_calls);
-        assert_eq!(macro_call.args, ["a", "", "b"]);
+        let [args] = exactly(objects!(&doc, O::Macro { args, .. } => args.as_slice()));
+        assert_eq!(args, ["a", "", "b"]);
     }
 
     #[test]
     #[ignore = "parser pending"]
     fn escaped_comma() {
         let doc = parse(r"{{{m(a\,b)}}}");
-        let [macro_call] = exactly(&doc.macro_calls);
-        assert_eq!(macro_call.args, ["a,b"]);
+        let [args] = exactly(objects!(&doc, O::Macro { args, .. } => args.as_slice()));
+        assert_eq!(args, ["a,b"]);
     }
 
     #[test]
     #[ignore = "parser pending"]
     fn escaped_backslash() {
         let doc = parse(r"{{{m(a\\,b)}}}");
-        let [macro_call] = exactly(&doc.macro_calls);
-        assert_eq!(macro_call.args, [r"a\", "b"]);
+        let [args] = exactly(objects!(&doc, O::Macro { args, .. } => args.as_slice()));
+        assert_eq!(args, [r"a\", "b"]);
     }
 
     #[test]
     #[ignore = "parser pending"]
     fn three_backslashes_before_comma() {
         let doc = parse(r"{{{m(a\\\,b)}}}");
-        let [macro_call] = exactly(&doc.macro_calls);
-        assert_eq!(macro_call.args, [r"a\,b"]);
+        let [args] = exactly(objects!(&doc, O::Macro { args, .. } => args.as_slice()));
+        assert_eq!(args, [r"a\,b"]);
     }
 }

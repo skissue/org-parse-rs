@@ -8,11 +8,13 @@ mod org_at_tblfm_p {
     #[ignore = "parser pending"]
     fn formula_attaches_to_table() {
         let doc = parse("\n| 1 |\n| 2 |\n#+TBLFM: $2=$1*2\n\n");
-        assert!(doc.keywords.is_empty());
-        let [table] = exactly(&doc.tables);
-        assert_eq!(table.children, [Kind::TableRow, Kind::TableRow]);
+        assert!(elements!(&doc, E::Keyword { .. }).is_empty());
+        let [(contents, formulas, table)] = exactly(
+            nodes!(&doc, (Node::Element(node @ Element { kind: E::Table { contents, formulas }, .. }), _) => (contents, formulas.as_slice(), node)),
+        );
+        assert_eq!(rows(contents).len(), 2);
         assert_eq!(table.post_blank, 1);
-        assert_eq!(table.formulas, ["$2=$1*2"]);
+        assert_eq!(formulas, ["$2=$1*2"]);
     }
 }
 
@@ -24,9 +26,11 @@ mod org_table_tblfm_begin {
     #[ignore = "parser pending"]
     fn formula_after_contents() {
         let doc = parse("\n| 1 |\n| 2 |\n#+TBLFM: $2=$1*2\n\n");
-        let [table] = exactly(&doc.tables);
-        assert_eq!(table.contents_end, Some(13));
-        assert_eq!(table.formulas, ["$2=$1*2"]);
+        let [(contents, formulas)] = exactly(
+            elements!(&doc, E::Table { contents, formulas } => (contents, formulas.as_slice())),
+        );
+        assert_eq!(rows(contents).last().map(|r| r.span.end), Some(13));
+        assert_eq!(formulas, ["$2=$1*2"]);
     }
 }
 
@@ -38,9 +42,11 @@ mod org_table_tblfm_begin_for_multiple_tblfm_lines {
     #[ignore = "parser pending"]
     fn reverse_formula_order() {
         let doc = parse("\n| 1 |\n| 2 |\n#+TBLFM: $2=$1*1\n#+TBLFM: $2=$1*2\n\n");
-        let [table] = exactly(&doc.tables);
-        assert_eq!(table.contents_end, Some(13));
-        assert_eq!(table.formulas, ["$2=$1*2", "$2=$1*1"]);
+        let [(contents, formulas)] = exactly(
+            elements!(&doc, E::Table { contents, formulas } => (contents, formulas.as_slice())),
+        );
+        assert_eq!(rows(contents).last().map(|r| r.span.end), Some(13));
+        assert_eq!(formulas, ["$2=$1*2", "$2=$1*1"]);
     }
 }
 
@@ -54,10 +60,15 @@ mod org_table_tblfm_begin_for_pultiple_tblfm_lines_blocks {
         let doc = parse(
             "\n| 1 |\n| 2 |\n#+TBLFM: $2=$1*1\n#+TBLFM: $2=$1*2\n\n| 6 |\n| 7 |\n#+TBLFM: $2=$1*1\n#+TBLFM: $2=$1*2\n\n",
         );
-        let [first, second] = exactly(&doc.tables);
-        assert_eq!(first.contents_end, Some(13));
-        assert_eq!(first.formulas, ["$2=$1*2", "$2=$1*1"]);
-        assert_eq!(second.contents_end, Some(60));
-        assert_eq!(second.formulas, ["$2=$1*2", "$2=$1*1"]);
+        let [
+            (first_contents, first_formulas),
+            (second_contents, second_formulas),
+        ] = exactly(
+            elements!(&doc, E::Table { contents, formulas } => (contents, formulas.as_slice())),
+        );
+        assert_eq!(rows(first_contents).last().map(|r| r.span.end), Some(13));
+        assert_eq!(first_formulas, ["$2=$1*2", "$2=$1*1"]);
+        assert_eq!(rows(second_contents).last().map(|r| r.span.end), Some(60));
+        assert_eq!(second_formulas, ["$2=$1*2", "$2=$1*1"]);
     }
 }

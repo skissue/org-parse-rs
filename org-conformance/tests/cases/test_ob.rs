@@ -8,16 +8,17 @@ mod multi_line_header_regexp {
     #[ignore = "parser pending"]
     fn trims_header_value() {
         let doc = parse("   \t #+headers: blah1 blah2 blah3 \t\n\t\n blah4 blah5 blah6 \n");
-        let [keyword] = exactly(&doc.keywords);
-        assert_eq!(keyword.key, "HEADERS");
-        assert_eq!(keyword.value, "blah1 blah2 blah3");
+        let [(key, value)] =
+            exactly(elements!(&doc, E::Keyword { key, value } => (key.as_str(), *value)));
+        assert_eq!(key, "HEADERS");
+        assert_eq!(value, "blah1 blah2 blah3");
     }
 
     #[test]
     #[ignore = "parser pending"]
     fn rejects_space_before_colon() {
         let doc = parse("   \t #+headers : blah1 blah2 blah3 \t\n\t\n blah4 blah5 blah6 \n");
-        assert!(doc.keywords.is_empty());
+        assert!(elements!(&doc, E::Keyword { .. }).is_empty());
     }
 }
 
@@ -31,17 +32,13 @@ mod src_block_regexp {
         let doc = parse(
             "#+begin_src language -n-r-a-b -c :argument-1 yes :argument-2 no\necho this is a test\necho Currently in ' $PWD\n#+end_src",
         );
-        let [src_block] = exactly(&doc.src_blocks);
-        assert_eq!(src_block.language.as_deref(), Some("language"));
-        assert_eq!(
-            src_block.parameters.as_deref(),
-            Some("-r-a-b -c :argument-1 yes :argument-2 no")
+        let [(language, parameters, switches, value)] = exactly(
+            elements!(&doc, E::SrcBlock { language, switches, parameters, value } => (*language, *parameters, switches, value.as_ref())),
         );
-        assert_eq!(src_block.switches.as_deref(), Some("-n"));
-        assert_eq!(
-            src_block.value,
-            "echo this is a test\necho Currently in ' $PWD\n"
-        );
+        assert_eq!(language, Some("language"));
+        assert_eq!(parameters, Some("-r-a-b -c :argument-1 yes :argument-2 no"));
+        assert_eq!(switches.raw, Some("-n"));
+        assert_eq!(value, "echo this is a test\necho Currently in ' $PWD\n");
     }
 
     #[test]
@@ -50,8 +47,8 @@ mod src_block_regexp {
         let doc = parse(
             "#+BEGIN_SRC LANGUAGE -N-R-A-B -C :ARGUMENT-1 YES :ARGUMENT-2 NO\nECHO THIS IS A TEST\nECHO CURRENTLY IN ' $PWD\n#+END_SRC",
         );
-        let [src_block] = exactly(&doc.src_blocks);
-        assert_eq!(src_block.language.as_deref(), Some("LANGUAGE"));
+        let [language] = exactly(elements!(&doc, E::SrcBlock { language, .. } => *language));
+        assert_eq!(language, Some("LANGUAGE"));
     }
 
     #[test]
@@ -60,12 +57,11 @@ mod src_block_regexp {
         let doc = parse(
             "#+begin_src language :argument-1 yes :argument-2 no\necho this is a test\necho Currently in ' $PWD\n#+end_src",
         );
-        let [src_block] = exactly(&doc.src_blocks);
-        assert_eq!(
-            src_block.parameters.as_deref(),
-            Some(":argument-1 yes :argument-2 no")
+        let [(parameters, switches)] = exactly(
+            elements!(&doc, E::SrcBlock { switches, parameters, .. } => (*parameters, switches)),
         );
-        assert_eq!(src_block.switches.as_deref(), None);
+        assert_eq!(parameters, Some(":argument-1 yes :argument-2 no"));
+        assert_eq!(switches.raw, None);
     }
 
     #[test]
@@ -74,9 +70,11 @@ mod src_block_regexp {
         let doc = parse(
             "#+begin_src language -n-r-a-b -c \necho this is a test\necho Currently in ' $PWD\n#+end_src",
         );
-        let [src_block] = exactly(&doc.src_blocks);
-        assert_eq!(src_block.parameters.as_deref(), Some("-r-a-b -c"));
-        assert_eq!(src_block.switches.as_deref(), Some("-n"));
+        let [(parameters, switches)] = exactly(
+            elements!(&doc, E::SrcBlock { switches, parameters, .. } => (*parameters, switches)),
+        );
+        assert_eq!(parameters, Some("-r-a-b -c"));
+        assert_eq!(switches.raw, Some("-n"));
     }
 
     #[test]
@@ -84,8 +82,8 @@ mod src_block_regexp {
     fn empty_body() {
         let doc =
             parse("#+begin_src language -n-r-a-b -c :argument-1 yes :argument-2 no\n#+end_src");
-        let [src_block] = exactly(&doc.src_blocks);
-        assert_eq!(src_block.value, "");
+        let [value] = exactly(elements!(&doc, E::SrcBlock { value, .. } => value.as_ref()));
+        assert_eq!(value, "");
     }
 }
 
@@ -99,8 +97,8 @@ mod get_src_block_info_language {
         let doc = parse(
             "#+begin_src emacs-lisp :tangle no\n  ;; 94839181-184f-4ff4-a72f-94214df6f5ba\n  (message \"I am code\")\n#+end_src\n",
         );
-        let [src_block] = exactly(&doc.src_blocks);
-        assert_eq!(src_block.language.as_deref(), Some("emacs-lisp"));
+        let [language] = exactly(elements!(&doc, E::SrcBlock { language, .. } => *language));
+        assert_eq!(language, Some("emacs-lisp"));
     }
 }
 
@@ -114,9 +112,9 @@ mod get_src_block_info_body {
         let doc = parse(
             "#+begin_src emacs-lisp :tangle no\n  ;; 94839181-184f-4ff4-a72f-94214df6f5ba\n  (message \"I am code\")\n#+end_src\n",
         );
-        let [src_block] = exactly(&doc.src_blocks);
+        let [value] = exactly(elements!(&doc, E::SrcBlock { value, .. } => value.as_ref()));
         assert_eq!(
-            src_block.value,
+            value,
             "  ;; 94839181-184f-4ff4-a72f-94214df6f5ba\n  (message \"I am code\")\n"
         );
     }
@@ -132,8 +130,8 @@ mod get_src_block_info_tangle {
         let doc = parse(
             "#+begin_src emacs-lisp :tangle no\n  ;; 94839181-184f-4ff4-a72f-94214df6f5ba\n  (message \"I am code\")\n#+end_src\n",
         );
-        let [src_block] = exactly(&doc.src_blocks);
-        assert_eq!(src_block.parameters.as_deref(), Some(":tangle no"));
+        let [parameters] = exactly(elements!(&doc, E::SrcBlock { parameters, .. } => *parameters));
+        assert_eq!(parameters, Some(":tangle no"));
     }
 }
 
@@ -145,9 +143,9 @@ mod org_babel_examplify_region_block {
     #[ignore = "parser pending"]
     fn separates_text_and_example() {
         let doc = parse("text to \n#+begin_example\nmake an example of\n#+end_example");
-        let [example_block] = exactly(&doc.example_blocks);
-        assert_eq!(example_block.value, "make an example of\n");
-        let [paragraph] = exactly(&doc.paragraphs);
-        assert_eq!(paragraph.contents, [Inline::Text("text to \n".into())]);
+        let [value] = exactly(elements!(&doc, E::ExampleBlock { value, .. } => value.as_ref()));
+        assert_eq!(value, "make an example of\n");
+        let [contents] = exactly(elements!(&doc, E::Paragraph(contents) => contents));
+        assert_objects!(contents, [O::Text("text to \n")]);
     }
 }

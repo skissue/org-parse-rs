@@ -1,0 +1,325 @@
+use crate::time::{Planning, Timestamp};
+use std::{borrow::Cow, num::NonZeroUsize, ops::Range};
+
+#[derive(Debug)]
+pub struct Document<'s> {
+    pub source: &'s str,
+    pub preamble: Option<Section<'s>>,
+    pub headings: Vec<Headline<'s>>,
+}
+
+#[derive(Debug)]
+pub struct Headline<'s> {
+    /// Includes the section and all subheadings.
+    pub span: Range<usize>,
+    pub heading: Heading<'s>,
+    pub section: Option<Section<'s>>,
+    pub children: Vec<Headline<'s>>,
+}
+
+#[derive(Debug)]
+pub struct Heading<'s> {
+    pub level: NonZeroUsize,
+    pub todo: Option<Todo<'s>>,
+    pub priority: Option<usize>,
+    pub commented: bool,
+    pub raw_title: &'s str,
+    pub title: Vec<Object<'s>>,
+    pub tags: Vec<&'s str>,
+}
+
+impl Heading<'_> {
+    pub fn archived(&self) -> bool {
+        self.tags.contains(&"ARCHIVE")
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Todo<'s> {
+    pub keyword: &'s str,
+    pub done: bool,
+}
+
+#[derive(Debug)]
+pub struct Section<'s> {
+    pub span: Range<usize>,
+    pub elements: Vec<Element<'s>>,
+}
+
+#[derive(Debug)]
+pub struct Element<'s> {
+    /// Includes affiliated keywords and the blank lines after the element.
+    pub span: Range<usize>,
+    pub post_blank: usize,
+    pub affiliated: Vec<Affiliated<'s>>,
+    pub kind: ElementKind<'s>,
+}
+
+#[derive(Debug)]
+pub enum ElementKind<'s> {
+    Paragraph(Vec<Object<'s>>),
+    Comment(String),
+    FixedWidth(String),
+    HorizontalRule,
+    DiarySexp(&'s str),
+    Keyword {
+        key: String,
+        value: &'s str,
+    },
+    Drawer {
+        name: &'s str,
+        body: Body<'s>,
+    },
+    PropertyDrawer(Vec<NodeProperty<'s>>),
+    CenterBlock(Body<'s>),
+    QuoteBlock(Body<'s>),
+    SpecialBlock {
+        name: &'s str,
+        parameters: Option<&'s str>,
+        body: Body<'s>,
+    },
+    DynamicBlock {
+        name: &'s str,
+        parameters: Option<&'s str>,
+        body: Body<'s>,
+    },
+    VerseBlock(Vec<Object<'s>>),
+    CommentBlock(&'s str),
+    ExportBlock {
+        backend: Option<String>,
+        value: Cow<'s, str>,
+    },
+    ExampleBlock {
+        switches: Switches<'s>,
+        value: Cow<'s, str>,
+    },
+    SrcBlock {
+        language: Option<&'s str>,
+        switches: Switches<'s>,
+        parameters: Option<&'s str>,
+        value: Cow<'s, str>,
+    },
+    LatexEnvironment(&'s str),
+    BabelCall {
+        value: &'s str,
+        call: Option<Call<'s>>,
+    },
+    Planning(Box<Planning<'s>>),
+    Clock {
+        timestamp: Option<Box<Timestamp<'s>>>,
+        duration: Option<&'s str>,
+    },
+    InlineTask {
+        heading: Heading<'s>,
+        body: Option<Body<'s>>,
+    },
+    Table {
+        contents: Table<'s>,
+        formulas: Vec<&'s str>,
+    },
+    PlainList {
+        kind: ListKind,
+        items: Vec<Item<'s>>,
+    },
+    FootnoteDefinition {
+        label: &'s str,
+        body: Body<'s>,
+    },
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum ListKind {
+    Ordered,
+    Unordered,
+    Descriptive,
+}
+
+#[derive(Debug)]
+pub struct Item<'s> {
+    pub span: Range<usize>,
+    pub post_blank: usize,
+    pub bullet: &'s str,
+    pub counter: Option<usize>,
+    pub checkbox: Option<Checkbox>,
+    pub tag: Vec<Object<'s>>,
+    pub body: Body<'s>,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum Checkbox {
+    On,
+    Off,
+    Partial,
+}
+
+#[derive(Debug)]
+pub enum Table<'s> {
+    Org(Vec<TableRow<'s>>),
+    TableEl(&'s str),
+}
+
+#[derive(Debug)]
+pub struct TableRow<'s> {
+    pub span: Range<usize>,
+    pub kind: RowKind<'s>,
+}
+
+#[derive(Debug)]
+pub enum RowKind<'s> {
+    Rule,
+    Standard(Vec<TableCell<'s>>),
+}
+
+#[derive(Debug)]
+pub struct TableCell<'s> {
+    pub span: Range<usize>,
+    pub contents: Vec<Object<'s>>,
+}
+
+#[derive(Debug)]
+pub struct Switches<'s> {
+    pub raw: Option<&'s str>,
+    pub numbering: Option<Numbering>,
+    pub preserve_indent: bool,
+    pub retain_labels: bool,
+    pub use_labels: bool,
+    pub label_format: Option<&'s str>,
+}
+
+/// The number of lines preceding the first line of a numbered block.
+#[derive(Debug, Clone, Copy)]
+pub enum Numbering {
+    New(usize),
+    Continued(usize),
+}
+
+#[derive(Debug)]
+pub struct Call<'s> {
+    pub name: &'s str,
+    pub inside_header: Option<&'s str>,
+    pub arguments: &'s str,
+    pub end_header: Option<&'s str>,
+}
+
+#[derive(Debug)]
+pub struct Body<'s> {
+    pub span: Option<Range<usize>>,
+    pub pre_blank: usize,
+    pub elements: Vec<Element<'s>>,
+}
+
+#[derive(Debug)]
+pub struct NodeProperty<'s> {
+    pub span: Range<usize>,
+    pub key: &'s str,
+    pub value: &'s str,
+}
+
+#[derive(Debug)]
+pub struct Affiliated<'s> {
+    pub span: Range<usize>,
+    pub kind: AffiliatedKind<'s>,
+}
+
+#[derive(Debug)]
+pub enum AffiliatedKind<'s> {
+    Caption {
+        long: Vec<Object<'s>>,
+        short: Vec<Object<'s>>,
+    },
+    Attribute {
+        backend: &'s str,
+        value: &'s str,
+    },
+    Name(&'s str),
+    Header(&'s str),
+    Plot(&'s str),
+    Results {
+        hash: Option<&'s str>,
+        value: &'s str,
+    },
+}
+
+#[derive(Debug)]
+pub struct Object<'s> {
+    pub span: Range<usize>,
+    /// Horizontal whitespace consumed after the object, included in `span`.
+    pub post_blank: usize,
+    pub kind: ObjectKind<'s>,
+}
+
+#[derive(Debug)]
+pub enum ObjectKind<'s> {
+    Text(&'s str),
+    Bold(Vec<Object<'s>>),
+    Italic(Vec<Object<'s>>),
+    StrikeThrough(Vec<Object<'s>>),
+    Underline(Vec<Object<'s>>),
+    Verbatim(&'s str),
+    Code(&'s str),
+    Subscript(Vec<Object<'s>>),
+    Superscript(Vec<Object<'s>>),
+    LineBreak,
+    StatisticsCookie(&'s str),
+    Target(&'s str),
+    RadioTarget {
+        value: &'s str,
+        contents: Vec<Object<'s>>,
+    },
+    Link(Box<Link<'s>>),
+    FootnoteReference {
+        label: Option<&'s str>,
+        definition: Option<Vec<Object<'s>>>,
+    },
+    Citation {
+        style: Option<&'s str>,
+        prefix: Vec<Object<'s>>,
+        contents: Vec<Object<'s>>,
+        suffix: Vec<Object<'s>>,
+    },
+    CitationReference {
+        key: &'s str,
+        prefix: Vec<Object<'s>>,
+        suffix: Vec<Object<'s>>,
+    },
+    Macro {
+        name: &'s str,
+        args: Vec<String>,
+    },
+    ExportSnippet {
+        backend: &'s str,
+        value: &'s str,
+    },
+    Entity {
+        name: &'s str,
+        braces: bool,
+    },
+    Timestamp(Box<Timestamp<'s>>),
+    LatexFragment(&'s str),
+    InlineBabelCall(Call<'s>),
+    InlineSrcBlock {
+        language: &'s str,
+        headers: Option<&'s str>,
+        value: &'s str,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LinkFormat {
+    Bracket,
+    Plain,
+    Angle,
+}
+
+#[derive(Debug)]
+pub struct Link<'s> {
+    pub format: LinkFormat,
+    /// Protocol name or Org's inferred type, such as `fuzzy` or `custom-id`.
+    pub kind: Cow<'s, str>,
+    pub explicit_type: bool,
+    pub raw: Cow<'s, str>,
+    pub path: Cow<'s, str>,
+    pub application: Option<Cow<'s, str>>,
+    pub search_option: Option<Cow<'s, str>>,
+    pub contents: Vec<Object<'s>>,
+}
