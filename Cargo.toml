@@ -1,0 +1,3 @@
+[workspace]
+members = ["org-parser-rs"]
+resolver = "3"
