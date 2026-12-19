@@ -613,7 +613,6 @@ mod resolve_radio_link {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn literal() {
         let doc = parse_with("<<<radio>>> radio", Setup::Radio);
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -624,7 +623,6 @@ mod resolve_radio_link {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn case_insensitive() {
         let doc = parse_with("<<<RADIO>>> radio", Setup::Radio);
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -635,7 +633,6 @@ mod resolve_radio_link {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn trailing_entity() {
         let doc = parse_with(r"<<<radio \alpha>>> radio \alpha", Setup::Radio);
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -646,7 +643,6 @@ mod resolve_radio_link {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn leading_entity() {
         let doc = parse_with(r"<<<\alpha radio>>> \alpha radio", Setup::Radio);
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -657,7 +653,6 @@ mod resolve_radio_link {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn before_apostrophe() {
         let doc = parse_with("<<<radio>>> radio's", Setup::Radio);
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -668,7 +663,6 @@ mod resolve_radio_link {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn multiple_targets() {
         let doc = parse_with("<<<radio1>>> <<<radio2>>> radio1 radio2", Setup::Radio);
         let [first_link, second_link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -683,7 +677,6 @@ mod resolve_radio_link {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn spans_line_break() {
         let doc = parse_with("<<<a radio>>> a\n  radio", Setup::Radio);
         let [link] = exactly(objects!(&doc, O::Link(link) => link));

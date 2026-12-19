@@ -51,7 +51,6 @@ mod link_parser {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn radio_link() {
         let doc = parse_with("<<<radio>>>A radio link", Setup::Radio);
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -59,7 +58,6 @@ mod link_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn multiple_radio_targets() {
         let doc = parse_with("<<<radio>>><<<radio2>>><<<foo>>>A radio link", Setup::Radio);
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -67,7 +65,6 @@ mod link_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn split_radio_regexp() {
         let doc = parse_with(
             "<<<radio>>><<<radio2>>><<<foo>>>A radio link",
@@ -78,7 +75,6 @@ mod link_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn radio_target_in_heading() {
         let doc: Document = parse_with("* <<<a>>>\na-bug", Setup::Radio);
         assert_eq!(doc.source, "* <<<a>>>\na-bug");
@@ -86,7 +82,6 @@ mod link_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn radio_inside_bold() {
         let doc = parse_with("* <<<radio>>>\n*radio*", Setup::Radio);
         assert_eq!(objects!(&doc, O::Bold(_)).len(), 1);

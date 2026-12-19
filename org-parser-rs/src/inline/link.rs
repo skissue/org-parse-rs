@@ -1,5 +1,6 @@
 use super::{Context, Kind, Match, Object, Parser};
-use crate::{Link, LinkFormat, syntax::is_word};
+use crate::syntax::{case_fold, is_space, is_word, radio_boundary};
+use crate::{Link, LinkFormat};
 use std::{borrow::Cow, fmt::Write};
 
 // Protocols registered in a fresh Org buffer.
@@ -249,6 +250,44 @@ fn plain_path_len(path: &str) -> Option<usize> {
     end
 }
 
+// A run of spaces in the target stands for one or more whitespace
+// characters in the link. The matched slice retains its original spelling.
+fn radio_match<'s>(text: &'s str, target: &str) -> Option<&'s str> {
+    let mut rest = text.chars();
+    let mut words = target
+        .split(' ')
+        .filter(|s| !s.is_empty())
+        .enumerate()
+        .peekable();
+    while let Some((i, word)) = words.next() {
+        if i > 0 {
+            let input = rest.as_str().strip_prefix(is_space)?;
+            let extra = &input[..input.len() - input.trim_start_matches(is_space).len()];
+            // Leave literal whitespace (e.g. a tab) for the next word.
+            // Between two flexible gaps the earliest fit leaves most room.
+            let literal = word.len() - word.trim_start_matches(is_space).len();
+            let skip = if literal < word.len() {
+                extra.len().checked_sub(literal)?
+            } else if words.peek().is_some() {
+                extra.find(word)?
+            } else {
+                extra.rfind(word)?
+            };
+            rest = input.get(skip..)?.chars();
+        }
+        for expected in word.chars() {
+            let actual = rest.next()?;
+            if expected != actual && case_fold(expected) != case_fold(actual) {
+                return None;
+            }
+        }
+    }
+    let len = text.len() - rest.as_str().len();
+    rest.next()
+        .is_none_or(radio_boundary)
+        .then_some(&text[..len])
+}
+
 impl<'s> Parser<'s, '_> {
     fn expand_link(&self, raw: Cow<'s, str>) -> Cow<'s, str> {
         let (name, tag) = match raw.split_once(':') {
@@ -267,11 +306,35 @@ impl<'s> Parser<'s, '_> {
         if let Some(translate) = self.translation
             && let Some((kind, path)) = translate(&link.kind, &link.path)
         {
+            if link.kind == "radio" {
+                link.raw = path.clone().into();
+            }
             link.kind = kind.into();
             link.path = path.into();
             link.explicit_type = true;
         }
         (Kind::Link(Box::new(link)), len)
+    }
+
+    pub(super) fn radio_link(&self, text: &'s str, prev: Option<char>, ch: char) -> Match<'s> {
+        if !prev.is_none_or(radio_boundary) {
+            return None;
+        }
+        let targets = self.radio_targets.get(&case_fold(ch))?;
+        let path = targets
+            .iter()
+            .find_map(|target| radio_match(text, target))?;
+        let link = Link {
+            format: LinkFormat::Plain,
+            kind: "radio".into(),
+            explicit_type: false,
+            raw: path.into(),
+            path: path.into(),
+            application: None,
+            search_option: None,
+            contents: self.objects(path, Context::Link),
+        };
+        Some(self.finish_link(link, path.len()))
     }
 
     pub(super) fn plain_link(&self, text: &'s str) -> Match<'s> {

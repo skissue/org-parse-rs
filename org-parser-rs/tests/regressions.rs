@@ -620,3 +620,79 @@ fn translation_changes_the_path_after_file_normalization() {
     assert_eq!(angle.raw, "https://somewhere");
     assert_eq!(angle.path, "127.0.0.1");
 }
+
+#[test]
+fn radio_link_before_its_target_preserves_spelling_markup_and_span() {
+    let doc = parse("Café\t\n  *au*  lait.\n* <<<café   *AU*>>>");
+    let [object] = exactly(objects!(&doc, O::Link(_)));
+    let O::Link(link) = &object.kind else {
+        panic!()
+    };
+    assert_eq!(object.span, 0..15);
+    assert_eq!(object.post_blank, 2);
+    assert_eq!(link.format, LinkFormat::Plain);
+    assert_eq!(link.kind, "radio");
+    assert!(!link.explicit_type);
+    assert_eq!(link.raw, "Café\t\n  *au*");
+    assert_eq!(link.path, link.raw);
+    assert_objects!(link.contents, [O::Text("Café\t\n  "), O::Bold(_)]);
+    assert_eq!(link.contents[1].span, 9..13);
+}
+
+#[test]
+fn radio_discovery_uses_parsed_targets_including_affiliated_captions() {
+    let doc = parse(concat!(
+        "aa bb cc dd ee ff gg hh ii jj kk\n\n",
+        "#+caption[<<<aa>>>]: <<<bb>>>\n| <<<cc>>> |\n- <<<dd>>> :: <<<ee>>>\n\n",
+        "~<<<ff>>>~ =<<<gg>>>=\n\n[[x][<<<hh>>>]] [cite:<<<ii>>> @x]\n\n",
+        "#+begin_src org\n<<<kk>>>\n#+end_src\n#+caption: <<<jj>>>",
+    ));
+    let paths = objects!(&doc, O::Link(link) => link.path.as_ref());
+    assert_eq!(paths, ["aa", "bb", "cc", "dd", "ee", "x"]);
+}
+
+#[test]
+fn radio_link_uses_the_longest_target_with_two_valid_boundaries() {
+    let doc = parse(concat!(
+        "<<<cat>>> <<<cat nap>>> <<<Σ>>>\n",
+        "scat cats écat cat2 cat\u{301} 私CAT語 cat² cat napping cat\u{200b}nap ς",
+    ));
+    let paths = objects!(&doc, O::Link(link) => link.path.as_ref());
+    assert_eq!(paths, ["CAT", "cat", "cat", "cat\u{200b}nap", "ς"]);
+}
+
+#[test]
+fn radio_links_take_precedence_over_markup_but_not_dollar_math() {
+    let doc = parse("<<<x>>> <<<*x*>>> *x* <<<file:ab>>> file:ab <<<$x$>>> $x$");
+    let [target_inner, outer, link_inner, file] = exactly(objects!(&doc, O::Link(link) => link));
+    assert_eq!(target_inner.path, "x");
+    assert_eq!(outer.path, "*x*");
+    assert_objects!(outer.contents, [O::Bold(_)]);
+    assert_eq!(link_inner.path, "x");
+    assert_eq!(file.kind, "radio");
+    assert_objects!(file.contents, [O::Text("file:ab")]);
+    assert_eq!(objects!(&doc, O::LatexFragment("$x$")).len(), 2);
+}
+
+#[test]
+fn radio_link_translation_keeps_the_original_contents() {
+    let doc = parse_with_translation("<<<target>>> Target");
+    let [link] = exactly(objects!(&doc, O::Link(link) => link));
+    assert!(link.explicit_type);
+    assert_eq!(link.path, "127.0.0.1");
+    assert_eq!(link.raw, link.path);
+    assert_objects!(link.contents, [O::Text("Target")]);
+}
+
+#[test]
+fn only_ascii_spaces_in_a_radio_target_match_variable_whitespace() {
+    let doc = parse(concat!(
+        "<<<a \tb>>> a \tb a\tb a  \tb a b a\t \tb a\t\tb a\t b\n\n",
+        "<<<a\tc>>> a c a\tc\n\n<<<d \t e>>> d \t e d\t e",
+    ));
+    let paths = objects!(&doc, O::Link(link) => link.path.as_ref());
+    assert_eq!(
+        paths,
+        ["a \tb", "a  \tb", "a\t \tb", "a\t\tb", "a\tc", "d \t e"]
+    );
+}

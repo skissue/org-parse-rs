@@ -1,8 +1,9 @@
 use crate::elements::{Position, keyword};
 use crate::{
-    Context, Document, Element, ElementKind, Heading, Headline, Parser, Section, Todo, skip_blank,
+    AffiliatedKind, Context, Document, Element, ElementKind, Heading, Headline, Object, ObjectKind,
+    Parser, RowKind, Section, Table, Todo, skip_blank, syntax::case_fold,
 };
-use std::{iter::Peekable, num::NonZeroUsize};
+use std::{cmp::Reverse, iter::Peekable, num::NonZeroUsize};
 
 fn todo_key(key: &str) -> bool {
     ["TODO", "SEQ_TODO", "TYP_TODO"]
@@ -57,6 +58,32 @@ fn priority(text: &str) -> (Option<usize>, &str) {
     (None, text)
 }
 
+// Look only in accepted objects: a literal block, a discarded caption, or
+// a citation affix can contain the same delimiters without defining a link.
+fn collect_targets<'s>(objects: &[Object<'s>], targets: &mut Vec<&'s str>) {
+    use ObjectKind as O;
+    let mut pending = vec![objects];
+    while let Some(objects) = pending.pop() {
+        for object in objects {
+            match &object.kind {
+                O::RadioTarget { value, .. } => targets.push(value),
+                O::Bold(children)
+                | O::Italic(children)
+                | O::StrikeThrough(children)
+                | O::Underline(children)
+                | O::Subscript(children)
+                | O::Superscript(children)
+                | O::FootnoteReference {
+                    definition: Some(children),
+                    ..
+                } => pending.push(children),
+                O::Link(link) => pending.push(&link.contents),
+                _ => {}
+            }
+        }
+    }
+}
+
 impl<'s> Parser<'s, '_> {
     // A setting anywhere in the buffer can change the first headline. Only
     // pre-parse sections with a candidate, using the normal container bounds.
@@ -64,8 +91,10 @@ impl<'s> Parser<'s, '_> {
         let mut start = 0;
         let mut end = 0;
         let mut candidate = false;
+        let mut targets = Vec::new();
         for line in self.source.split_inclusive('\n').chain([""]) {
-            if line.is_empty() || self.headline_level(line).is_some() {
+            let level = self.headline_level(line);
+            if line.is_empty() || level.is_some() {
                 let position = if start == 0 {
                     Position::Preamble
                 } else {
@@ -73,16 +102,32 @@ impl<'s> Parser<'s, '_> {
                 };
                 if candidate && let Some(section) = self.section(&self.source[start..end], position)
                 {
-                    self.collect_settings(&section.elements);
+                    self.collect_settings(&section.elements, &mut targets);
+                }
+                if let Some(level) = level
+                    && line.contains("<<<")
+                {
+                    let heading = self.heading(line.trim_end_matches('\n'), level);
+                    collect_targets(&heading.title, &mut targets);
                 }
                 candidate = false;
                 start = end + line.len();
-            } else if keyword(line)
-                .is_some_and(|(key, _)| todo_key(key) || key.eq_ignore_ascii_case("LINK"))
+            } else if line.contains("<<<")
+                || keyword(line)
+                    .is_some_and(|(key, _)| todo_key(key) || key.eq_ignore_ascii_case("LINK"))
             {
                 candidate = true;
             }
             end += line.len();
+        }
+        // Enable matching only after discovery, so links cannot hide targets.
+        for value in targets.into_iter().rev() {
+            let initial = case_fold(value.chars().next().unwrap());
+            self.radio_targets.entry(initial).or_default().push(value);
+        }
+        for group in self.radio_targets.values_mut() {
+            group.sort_by_cached_key(|value| Reverse(value.chars().count()));
+            group.dedup();
         }
         if self.todos.is_empty() {
             self.todos.extend([
@@ -98,9 +143,15 @@ impl<'s> Parser<'s, '_> {
         }
     }
 
-    fn collect_settings(&mut self, elements: &[Element<'s>]) {
+    fn collect_settings(&mut self, elements: &[Element<'s>], targets: &mut Vec<&'s str>) {
         use ElementKind as E;
         for element in elements {
+            for keyword in &element.affiliated {
+                if let AffiliatedKind::Caption { long, short } = &keyword.kind {
+                    collect_targets(long, targets);
+                    collect_targets(short, targets);
+                }
+            }
             match &element.kind {
                 E::Keyword { key, value } if key == "LINK" => {
                     if let Some((name, template)) = abbreviation(value) {
@@ -126,13 +177,30 @@ impl<'s> Parser<'s, '_> {
                 | E::Drawer { body, .. }
                 | E::FootnoteDefinition { body, .. }
                 | E::DynamicBlock { body, .. }
-                | E::SpecialBlock { body, .. }
-                | E::InlineTask {
-                    body: Some(body), ..
-                } => self.collect_settings(&body.elements),
+                | E::SpecialBlock { body, .. } => self.collect_settings(&body.elements, targets),
+                E::InlineTask { heading, body } => {
+                    collect_targets(&heading.title, targets);
+                    if let Some(body) = body {
+                        self.collect_settings(&body.elements, targets);
+                    }
+                }
                 E::PlainList { items, .. } => {
                     for item in items {
-                        self.collect_settings(&item.body.elements);
+                        collect_targets(&item.tag, targets);
+                        self.collect_settings(&item.body.elements, targets);
+                    }
+                }
+                E::Paragraph(objects) | E::VerseBlock(objects) => collect_targets(objects, targets),
+                E::Table {
+                    contents: Table::Org(rows),
+                    ..
+                } => {
+                    for row in rows {
+                        if let RowKind::Standard(cells) = &row.kind {
+                            for cell in cells {
+                                collect_targets(&cell.contents, targets);
+                            }
+                        }
                     }
                 }
                 _ => {}

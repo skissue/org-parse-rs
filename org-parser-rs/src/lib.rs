@@ -52,6 +52,7 @@ impl Config {
             config: self,
             todos: Vec::new(),
             abbreviations: HashMap::new(),
+            radio_targets: HashMap::new(),
             translation: None,
         };
         parser.read_settings();
@@ -65,6 +66,7 @@ struct Parser<'s, 'config> {
     config: &'config Config,
     todos: Vec<Todo<'s>>,
     abbreviations: HashMap<&'s str, &'s str>,
+    radio_targets: HashMap<char, Vec<&'s str>>,
     translation: Option<LinkTranslation>,
 }
 

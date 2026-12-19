@@ -93,7 +93,6 @@ mod update_radio_target_regexp {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn initial_target() {
         let doc = parse_with("<<<radio>>>\n\nParagraph\n\nradio", Setup::Radio);
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -104,7 +103,6 @@ mod update_radio_target_regexp {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn replacement_target() {
         let doc = parse_with("<<<new>>>\n\nParagraph\n\nnew", Setup::Radio);
         let [link] = exactly(objects!(&doc, O::Link(link) => link));

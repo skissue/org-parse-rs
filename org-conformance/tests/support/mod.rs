@@ -42,6 +42,8 @@ pub fn parse_with(input: &str, setup: Setup) -> Document<'_> {
         Setup::Translation => {
             config.link_translation = Some(|kind, _| Some((kind.into(), "127.0.0.1".into())));
         }
+        // Discovery runs for every document. The handwritten matcher has
+        // no compiled regexp to split when the upstream limit is small.
         Setup::Radio | Setup::RadioLimit9 => {}
     }
     config.parse(input)

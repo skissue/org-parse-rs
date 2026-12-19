@@ -477,7 +477,6 @@ mod open_at_point_radio_target {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn link_after_target() {
         let doc = parse_with("<<<target>>> target", Setup::Radio);
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -493,7 +492,6 @@ mod open_at_point_radio_target_shadowed {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn longer_target_wins() {
         let doc = parse_with(
             "<<<target shadowed>>> <<<target>>> target shadowed",

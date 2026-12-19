@@ -68,6 +68,20 @@ impl<'s> Parser<'s, '_> {
         ch: char,
         context: Context,
     ) -> Match<'s> {
+        if ch == '$'
+            && let Some(fragment) = tex::dollar(rest, prev)
+        {
+            return Some(fragment);
+        }
+        if !self.radio_targets.is_empty()
+            && matches!(
+                context,
+                Context::Standard | Context::Title | Context::TableCell | Context::Keyword
+            )
+            && let Some(link) = self.radio_link(rest, prev, ch)
+        {
+            return Some(link);
+        }
         match ch {
             '*' | '/' | '+' | '~' | '=' => self.emphasis(rest, prev, ch),
             '_' => self
@@ -85,7 +99,6 @@ impl<'s> Parser<'s, '_> {
                     .then_some((Kind::LineBreak, line.len()))
             }
             '\\' => tex::backslash(rest, self.config),
-            '$' => tex::dollar(rest, prev),
             _ if context == Context::RadioTarget => None,
             'a'..='z' | 'A'..='Z' if !prev.is_some_and(joins_latin_word) => {
                 if context != Context::TableCell
