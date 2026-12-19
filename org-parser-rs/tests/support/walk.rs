@@ -66,7 +66,23 @@ impl<'a> Node<'a> {
                         }
                         self.push(stack, &heading.title, Self::Object);
                     }
-                    _ => {}
+                    E::Comment(_)
+                    | E::FixedWidth(_)
+                    | E::HorizontalRule
+                    | E::DiarySexp(_)
+                    | E::Keyword { .. }
+                    | E::CommentBlock(_)
+                    | E::ExportBlock { .. }
+                    | E::ExampleBlock { .. }
+                    | E::SrcBlock { .. }
+                    | E::LatexEnvironment(_)
+                    | E::BabelCall { .. }
+                    | E::Planning(_)
+                    | E::Clock { .. }
+                    | E::Table {
+                        contents: Table::TableEl(_),
+                        ..
+                    } => {}
                 }
                 for a in e.affiliated.iter().rev() {
                     if let A::Caption { long, short } = &a.kind {
@@ -101,7 +117,23 @@ impl<'a> Node<'a> {
                         ..
                     } => self.push(stack, c, Self::Object),
                     O::Link(link) => self.push(stack, &link.contents, Self::Object),
-                    _ => {}
+                    O::Text(_)
+                    | O::Code(_)
+                    | O::Verbatim(_)
+                    | O::LineBreak
+                    | O::StatisticsCookie(_)
+                    | O::Target(_)
+                    | O::FootnoteReference {
+                        definition: None, ..
+                    }
+                    | O::CitationReference { .. }
+                    | O::Macro { .. }
+                    | O::ExportSnippet { .. }
+                    | O::Entity { .. }
+                    | O::Timestamp(_)
+                    | O::LatexFragment(_)
+                    | O::InlineBabelCall(_)
+                    | O::InlineSrcBlock { .. } => {}
                 }
                 if let O::Citation { prefix, suffix, .. }
                 | O::CitationReference { prefix, suffix, .. } = &o.kind

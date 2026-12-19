@@ -4,13 +4,13 @@
 mod clock_parser {
     use crate::support::*;
 
+    // A clock is running exactly when it has no duration.
     #[test]
     fn running() {
         let doc = parse("CLOCK: [2012-01-01 sun. 00:01]");
         let [(duration, timestamp)] =
             exactly(elements!(&doc, E::Clock { timestamp, duration } => (*duration, timestamp)));
         assert_eq!(duration, None);
-        assert!(duration.is_none());
         assert_eq!(
             timestamp.as_ref().map(|t| t.raw),
             Some("[2012-01-01 sun. 00:01]")
@@ -23,7 +23,6 @@ mod clock_parser {
         let [(duration, timestamp)] =
             exactly(elements!(&doc, E::Clock { timestamp, duration } => (*duration, timestamp)));
         assert_eq!(duration, None);
-        assert!(duration.is_none());
         assert_eq!(
             timestamp.as_ref().map(|t| t.raw),
             Some("[2012-01-01 sun. 00:01]")
@@ -36,7 +35,6 @@ mod clock_parser {
         let [(duration, timestamp)] =
             exactly(elements!(&doc, E::Clock { timestamp, duration } => (*duration, timestamp)));
         assert_eq!(duration, Some("0:01"));
-        assert!(duration.is_some());
         assert_eq!(
             timestamp.as_ref().map(|t| t.raw),
             Some("[2012-01-01 sun. 00:01]--[2012-01-01 sun. 00:02]")
@@ -49,7 +47,6 @@ mod clock_parser {
         let [(duration, timestamp)] =
             exactly(elements!(&doc, E::Clock { timestamp, duration } => (*duration, timestamp)));
         assert_eq!(duration, Some("0:11"));
-        assert!(duration.is_some());
         assert_eq!(timestamp.as_ref().map(|t| t.raw), None);
     }
 }

@@ -281,6 +281,9 @@ fn cell_restrictions_and_formula_separator() {
     assert!(objects!(&doc, O::StatisticsCookie(_)).is_empty());
     assert!(objects!(&doc, O::InlineSrcBlock { .. }).is_empty());
     assert_objects!(third.contents, [O::Bold(_)]);
+    let [parent] =
+        exactly(nodes!(&doc, (Node::Object(Object { kind: O::Bold(_), .. }), parent) => parent));
+    assert!(matches!(parent, Node::Cell(_)));
     let [formulas] = exactly(elements!(&doc, E::Table { formulas, .. } => formulas));
     assert!(formulas.is_empty());
     let [key] = exactly(elements!(&doc, E::Keyword { key, .. } => key));
