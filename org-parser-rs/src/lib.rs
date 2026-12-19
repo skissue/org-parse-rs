@@ -4,6 +4,7 @@
 mod ast;
 mod babel;
 mod elements;
+mod footnote;
 mod inline;
 mod outline;
 mod time;

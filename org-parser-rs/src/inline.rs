@@ -7,6 +7,7 @@ pub(crate) enum Context {
     Standard,
     Title,
     TableCell,
+    Keyword,
 }
 
 /// A successful match gives the object and its byte length before post-blank.
@@ -74,7 +75,7 @@ impl<'s> Parser<'s, '_> {
                 .or_else(|| self.script(rest, prev)),
             '^' => self.script(rest, prev),
             '\\' if rest.starts_with("\\\\")
-                && context == Context::Standard
+                && matches!(context, Context::Standard | Context::Keyword)
                 && prev != Some('\\') =>
             {
                 let line = rest.split_inclusive('\n').next()?;
@@ -85,6 +86,9 @@ impl<'s> Parser<'s, '_> {
             }
             '\\' => tex::backslash(rest, self.config),
             '$' => tex::dollar(rest, prev),
+            '[' if context != Context::Keyword && rest.starts_with("[fn:") => {
+                self.footnote_reference(rest)
+            }
             '[' | '<' => crate::time::timestamp(rest)
                 .map(|ts| {
                     let len = ts.raw.len();
@@ -185,6 +189,23 @@ impl<'s> Parser<'s, '_> {
         };
         Some((kind, 1 + len))
     }
+}
+
+/// The square-bracket syntax used by notes and citations treats only
+/// brackets as special, including those preceded by a backslash.
+pub(crate) fn square_group(text: &str) -> Option<&str> {
+    let mut depth = 1;
+    for (i, bracket) in text[1..].match_indices(['[', ']']) {
+        if bracket == "[" {
+            depth += 1;
+        } else {
+            depth -= 1;
+            if depth == 0 {
+                return Some(&text[..i + 2]);
+            }
+        }
+    }
+    None
 }
 
 /// Take one balanced group including its delimiters. Escaped delimiters are literal.

@@ -51,7 +51,6 @@ mod get_footnote_number {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn repeated_reference() {
         let doc = parse("Text[fn:1][fn:2][fn:1]\n\n[fn:1] Def\n[fn:2] Def");
         let [first_label, second_label] =
@@ -66,7 +65,6 @@ mod get_footnote_number {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn anonymous_references() {
         let doc = parse("Text[fn::anon1][fn::anon2]");
         let [
@@ -88,7 +86,6 @@ mod get_footnote_number {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn nested_references() {
         let doc = parse("Text[fn:1:A[fn:2]] [fn:3].\n\n[fn:2] B [fn:3] [fn::D].\n\n[fn:3] C.");
         let [first_label, second_label] =
@@ -127,7 +124,6 @@ mod get_footnote_number {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn across_sections() {
         let doc = parse("Text[fn:1]\n* H\nText[fn:2]\n\n[fn:1] D1\n[fn:2] D2");
         let [first_label, second_label] =
@@ -145,7 +141,6 @@ mod get_footnote_number {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn empty_second_definition() {
         let doc = parse("Text[fn:1]\n* H\nText[fn:2]\n\n[fn:1] D1\n[fn:2]");
         let [(_, first_label), (second_body, second_label)] =
@@ -160,7 +155,6 @@ mod get_footnote_number {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn reference_in_definition() {
         let doc = parse("Text[fn:1][fn:2][fn:3]\n\n[fn:1] Def[fn:3]\n[fn:2] Def\n[fn:3] Def");
         let [first_label, second_label, third_label] =
@@ -182,7 +176,6 @@ mod get_footnote_definition {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn named() {
         let doc = parse("Text[fn:1]\n\n[fn:1] A");
         let [label] = exactly(elements!(&doc, E::FootnoteDefinition { label, .. } => *label));
@@ -206,7 +199,6 @@ mod get_footnote_definition {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn missing_definition() {
         let doc = parse("Text[fn:1]");
         assert!(elements!(&doc, E::FootnoteDefinition { .. }).is_empty());
@@ -218,7 +210,6 @@ mod get_footnote_definition {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn named_inline() {
         let doc = parse("Text[fn:1:A]");
         let [(definition, label)] = exactly(
@@ -230,7 +221,6 @@ mod get_footnote_definition {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn anonymous_inline() {
         let doc = parse("Text[fn::A]");
         let [(definition, label)] = exactly(
@@ -242,7 +232,6 @@ mod get_footnote_definition {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn empty_definition() {
         let doc = parse("Text[fn:1]\n\n[fn:1]");
         let [(body, label)] =
@@ -254,7 +243,6 @@ mod get_footnote_definition {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn empty_named_inline() {
         let doc = parse("Text[fn:1:]");
         let [(definition, label)] = exactly(
@@ -266,7 +254,6 @@ mod get_footnote_definition {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn empty_anonymous_inline() {
         let doc = parse("Text[fn::]");
         let [(definition, label)] = exactly(
@@ -283,7 +270,6 @@ mod footnotes {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn mixed_reference_kinds() {
         let doc = parse("Text[fn:1] [fn:label:C] [fn::D]\n\n[fn:1] A\n");
         let [(body, label)] =
@@ -325,7 +311,6 @@ mod footnotes {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn undefined_reference() {
         let doc = parse("Text[fn:1]");
         assert!(elements!(&doc, E::FootnoteDefinition { .. }).is_empty());

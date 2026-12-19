@@ -33,7 +33,7 @@ impl<'s> Parser<'s, '_> {
             if !affiliated.is_empty() {
                 position = Position::Body;
             }
-            let (kind, len) = pending
+            let (mut kind, len) = pending
                 .take()
                 .or_else(|| self.element_at(body, position))
                 .unwrap_or_else(|| {
@@ -61,6 +61,11 @@ impl<'s> Parser<'s, '_> {
                         len,
                     )
                 });
+            if let Kind::FootnoteDefinition { body, .. } = &mut kind
+                && body.pre_blank > 0
+            {
+                body.pre_blank += affiliated.len();
+            }
             let tail = &body[len..];
             let after = skip_blank(tail);
             let blank_start = if matches!(kind, Kind::Paragraph(_))
@@ -110,6 +115,11 @@ impl<'s> Parser<'s, '_> {
         }
         if line.starts_with("%%(") {
             return Some((Kind::DiarySexp(trimmed), line.len()));
+        }
+        if line.starts_with('[')
+            && let Some(definition) = self.footnote_definition(text, line)
+        {
+            return Some(definition);
         }
         if trimmed.starts_with("-----") && trimmed.bytes().all(|b| b == b'-') {
             return Some((Kind::HorizontalRule, line.len()));

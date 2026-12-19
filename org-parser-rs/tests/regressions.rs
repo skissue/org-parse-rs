@@ -286,3 +286,14 @@ fn cell_restrictions_and_formula_separator() {
     let [key] = exactly(elements!(&doc, E::Keyword { key, .. } => key));
     assert_eq!(key, "TBLFM");
 }
+
+#[test]
+fn footnote_contexts_and_indented_body_after_affiliation() {
+    let doc = parse("#+caption: [fn:bad]\nText [FN:x] [fn:é]\n#+name: f\n[FN:é]\n  abc\n");
+    let [reference] = exactly(objects!(&doc, O::FootnoteReference { label, .. } => *label));
+    assert_eq!(reference, Some("é"));
+    let [(label, body)] =
+        exactly(elements!(&doc, E::FootnoteDefinition { label, body } => (*label, body)));
+    assert_eq!(body.pre_blank, 2);
+    assert_eq!(label, "é");
+}

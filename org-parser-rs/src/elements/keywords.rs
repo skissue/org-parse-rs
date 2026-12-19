@@ -57,7 +57,7 @@ impl<'s> Parser<'s, '_> {
         }
     }
 
-    fn affiliation(&self, line: &'s str) -> Option<Kind<'s>> {
+    pub(crate) fn affiliation(&self, line: &'s str) -> Option<Kind<'s>> {
         let rest = line.trim_start_matches([' ', '\t']).strip_prefix("#+")?;
         let (key, extra, tail) = if let Some((key, opt, value)) = dual_keyword(rest) {
             (key, Some(opt), value)
@@ -70,7 +70,7 @@ impl<'s> Parser<'s, '_> {
             if s.is_empty() {
                 vec![]
             } else {
-                self.objects(s, Context::Standard)
+                self.objects(s, Context::Keyword)
             }
         };
         match key.to_ascii_uppercase().as_str() {

@@ -100,6 +100,7 @@ impl<'s> Parser<'s, '_> {
                 E::CenterBlock(body)
                 | E::QuoteBlock(body)
                 | E::Drawer { body, .. }
+                | E::FootnoteDefinition { body, .. }
                 | E::DynamicBlock { body, .. }
                 | E::SpecialBlock { body, .. }
                 | E::InlineTask {

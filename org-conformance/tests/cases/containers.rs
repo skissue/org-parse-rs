@@ -211,14 +211,12 @@ mod footnote_definition_parser {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn simple() {
         let doc = parse("[fn:1] Definition");
         assert_eq!(elements!(&doc, E::FootnoteDefinition { .. }).len(), 1);
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn includes_table() {
         let doc = parse("[fn:1] Definition\n\n| a | b |");
         let [footnote_definition] = exactly(elements!(&doc, E::FootnoteDefinition { .. }));
@@ -226,7 +224,6 @@ mod footnote_definition_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn excludes_trailing_blanks_from_contents() {
         let doc = parse("[fn:1] Definition\n\n\n");
         let [(body, footnote_definition)] = exactly(
@@ -237,7 +234,6 @@ mod footnote_definition_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn dash_after_label_is_text() {
         let doc = parse("[fn:1] - no item");
         assert_eq!(elements!(&doc, E::FootnoteDefinition { .. }).len(), 1);
@@ -245,7 +241,6 @@ mod footnote_definition_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn indented_body_after_blank() {
         let doc = parse("[fn:1]\n\n  Body");
         let [body] = exactly(elements!(&doc, E::FootnoteDefinition { body, .. } => body));
@@ -253,7 +248,6 @@ mod footnote_definition_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn trailing_blank() {
         let doc = parse("[fn:1] Definition\n ");
         let [footnote_definition] = exactly(elements!(&doc, E::FootnoteDefinition { .. }));
@@ -261,14 +255,12 @@ mod footnote_definition_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn accepts_affiliated_attribute() {
         let doc = parse("#+attr_latex: :offset 0in\n[fn:1] A footnote.");
         assert_eq!(elements!(&doc, E::FootnoteDefinition { .. }).len(), 1);
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn next_attribute_starts_new_definition() {
         let doc = parse("[fn:1] 1\n\n#+attr_latex: :offset 0in\n[fn:2] 2");
         let [first, second] = exactly(elements!(&doc, E::FootnoteDefinition { .. }));
@@ -277,7 +269,6 @@ mod footnote_definition_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn empty_body() {
         let doc = parse("[fn:1]\n\n");
         let [body] = exactly(elements!(&doc, E::FootnoteDefinition { body, .. } => body));
@@ -286,7 +277,6 @@ mod footnote_definition_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn body_on_same_line() {
         let doc = parse("[fn:1] A");
         let [body] = exactly(elements!(&doc, E::FootnoteDefinition { body, .. } => body));
@@ -294,7 +284,6 @@ mod footnote_definition_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn body_on_next_line() {
         let doc = parse("[fn:1]\nA");
         let [body] = exactly(elements!(&doc, E::FootnoteDefinition { body, .. } => body));
@@ -302,7 +291,6 @@ mod footnote_definition_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn blank_before_body() {
         let doc = parse("[fn:1]\n\nA");
         let [body] = exactly(elements!(&doc, E::FootnoteDefinition { body, .. } => body));
@@ -315,42 +303,36 @@ mod footnote_reference_parser {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn labeled() {
         let doc = parse("Text[fn:label]");
         assert_eq!(objects!(&doc, O::FootnoteReference { .. }).len(), 1);
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn named_inline() {
         let doc = parse("Text[fn:test:def]");
         assert_eq!(objects!(&doc, O::FootnoteReference { .. }).len(), 1);
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn anonymous_inline() {
         let doc = parse("Text[fn::def]");
         assert_eq!(objects!(&doc, O::FootnoteReference { .. }).len(), 1);
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn unmatched_paren() {
         let doc = parse("Text[fn::(def]");
         assert_eq!(objects!(&doc, O::FootnoteReference { .. }).len(), 1);
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn unmatched_quote() {
         let doc = parse("Text[fn::\"def]");
         assert_eq!(objects!(&doc, O::FootnoteReference { .. }).len(), 1);
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn nested() {
         let doc = parse("Text[fn::def [fn:label]]");
         let [_, second_parent] = exactly(
@@ -366,7 +348,6 @@ mod footnote_reference_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn adjacent() {
         let doc = parse("Text[fn:label1][fn:label2]");
         let [first_parent, second_parent] = exactly(
@@ -389,7 +370,6 @@ mod footnote_reference_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn missing_close_bracket() {
         let doc = parse("Text[fn:label");
         assert!(objects!(&doc, O::FootnoteReference { .. }).is_empty());
