@@ -27,7 +27,6 @@ mod timestamp_interpreter {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn diary_time() {
         let doc = parse("<%%(diary-float t 4 2) 12:00>");
         let [timestamp] = exactly(objects!(&doc, O::Timestamp(timestamp) => timestamp));
@@ -40,7 +39,6 @@ mod timestamp_interpreter {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn diary_time_range() {
         let doc = parse("<%%(diary-float t 4 2) 12:00-14:01>");
         let [timestamp] = exactly(objects!(&doc, O::Timestamp(timestamp) => timestamp));
@@ -332,7 +330,6 @@ mod context {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn timestamp_before_tags() {
         let doc = parse("* Headline <2020-04-01>        :tag1:");
         let [headline] = exactly(headlines(&doc));

@@ -87,7 +87,6 @@ mod obsolete_properties_drawer {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn after_scheduling() {
         let doc = parse("\n* H\nSCHEDULED: <2012-03-29>\n:PROPERTIES:\n:SOMETHING: foo\n:END:");
         let [headline] = exactly(headlines(&doc));
@@ -154,7 +153,6 @@ mod misplaced_planning_info {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn at_document_start() {
         let doc = parse("SCHEDULED: <2012-03-29 thu.>");
         assert!(elements!(&doc, E::Planning(_)).is_empty());
@@ -171,7 +169,6 @@ mod misplaced_planning_info {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn after_text() {
         let doc = parse("\n* H\nText\nSCHEDULED: <2012-03-29 thu.>");
         assert!(elements!(&doc, E::Planning(_)).is_empty());
@@ -188,7 +185,6 @@ mod misplaced_planning_info {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn immediately_after_heading() {
         let doc = parse("\n* H\nSCHEDULED: <2012-03-29 thu.>");
         let [planning] = exactly(elements!(&doc, E::Planning(planning) => planning));

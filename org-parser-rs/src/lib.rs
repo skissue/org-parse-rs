@@ -22,6 +22,7 @@ pub fn parse(source: &str) -> Document<'_> {
 pub struct Config {
     pub entities: Vec<String>,
     pub builtin_entities: bool,
+    pub inline_task_min_level: usize,
 }
 
 impl Default for Config {
@@ -29,6 +30,7 @@ impl Default for Config {
         Self {
             entities: Vec::new(),
             builtin_entities: true,
+            inline_task_min_level: 15,
         }
     }
 }

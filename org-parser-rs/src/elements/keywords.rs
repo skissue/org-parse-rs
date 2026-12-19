@@ -45,7 +45,12 @@ impl<'s> Parser<'s, '_> {
             rest = &rest[line.len()..];
         }
         let target = first_line(rest);
-        if target.trim().is_empty() || marked_line(target, '#').is_some() {
+        if keywords.is_empty()
+            || target.trim().is_empty()
+            || marked_line(target, '#').is_some()
+            || self.task_level(target).is_some()
+            || crate::time::clock(target.trim_matches([' ', '\t', '\n'])).is_some()
+        {
             (Vec::new(), text)
         } else {
             (keywords, rest)

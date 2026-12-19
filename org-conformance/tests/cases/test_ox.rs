@@ -881,7 +881,6 @@ mod get_next_element {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn timestamp_after_bell() {
         let doc = parse("\u{7}lpha <2012-03-29 Thu>");
         assert!(objects!(&doc, O::Entity { .. }).is_empty());
@@ -958,7 +957,6 @@ mod get_previous_element {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn timestamp_before_bell() {
         let doc = parse("<2012-03-29 Thu> \u{7}lpha");
         assert!(objects!(&doc, O::Entity { .. }).is_empty());

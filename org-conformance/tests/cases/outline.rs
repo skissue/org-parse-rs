@@ -312,7 +312,6 @@ mod headline_properties {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn inline_task_properties() {
         let doc = parse(
             "*************** Inlinetask\n:PROPERTIES:\n:foo: bar\n:END:\n*************** END",
@@ -336,7 +335,6 @@ mod headline_properties {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn inline_task_keeps_own_properties() {
         let doc = parse(
             "* Headline\n*************** Inlinetask\n:PROPERTIES:\n:foo: bar\n:END:\n*************** END",
@@ -369,28 +367,24 @@ mod inline_task_parser {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn with_body() {
         let doc = parse("*************** Task\nTest\n*************** END");
         assert_eq!(elements!(&doc, E::InlineTask { .. }).len(), 1);
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn extra_space_before_end() {
         let doc = parse("*************** Task\nTest\n***************   END");
         assert_eq!(elements!(&doc, E::InlineTask { .. }).len(), 1);
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn single_line() {
         let doc = parse("*************** Task");
         assert_eq!(elements!(&doc, E::InlineTask { .. }).len(), 1);
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn adjacent_tasks() {
         let doc =
             parse("\n*************** Task\n*************** Task2\nContents\n*************** END");
@@ -400,7 +394,6 @@ mod inline_task_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn todo_keyword() {
         let doc = parse("*************** TODO Task");
         let [heading] = exactly(elements!(&doc, E::InlineTask { heading, .. } => heading));
@@ -408,7 +401,6 @@ mod inline_task_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn deadline_in_body() {
         let doc = parse("\n*************** Task\nDEADLINE: <2012-03-29 thu.>\n*************** END");
         let [body] = exactly(elements!(&doc, E::InlineTask { body, .. } => body));
@@ -422,7 +414,6 @@ mod inline_task_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn no_deadline_without_end() {
         let doc = parse("\n*************** Task\nDEADLINE: <2012-03-29 thu.>");
         let [body] = exactly(elements!(&doc, E::InlineTask { body, .. } => body));
@@ -436,7 +427,6 @@ mod inline_task_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn priority() {
         let doc = parse("\n*************** [#A] Task");
         let [heading] = exactly(elements!(&doc, E::InlineTask { heading, .. } => heading));
@@ -444,7 +434,6 @@ mod inline_task_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn tags() {
         let doc = parse("\n*************** Task :test:");
         let [heading] = exactly(elements!(&doc, E::InlineTask { heading, .. } => heading));
@@ -452,7 +441,6 @@ mod inline_task_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn properties() {
         let doc =
             parse("\n*************** Task\n:PROPERTIES:\n:foo: bar\n:END:\n*************** END");
@@ -468,7 +456,6 @@ mod inline_task_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn trailing_blank() {
         let doc = parse("*************** Task\n*************** END\n ");
         let [inline_task] = exactly(elements!(&doc, E::InlineTask { .. }));

@@ -528,7 +528,6 @@ mod get_tags {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn inline_task() {
         let doc = parse("*************** Test :foo:bar:");
         let [heading] = exactly(elements!(&doc, E::InlineTask { heading, .. } => heading));
@@ -611,7 +610,6 @@ mod timestamp_has_time_p {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn with_time() {
         let doc = parse("<2012-03-29 Thu 16:40>");
         let [timestamp] = exactly(objects!(&doc, O::Timestamp(timestamp) => timestamp));
@@ -620,7 +618,6 @@ mod timestamp_has_time_p {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn without_time() {
         let doc = parse("<2012-03-29 Thu>");
         let [timestamp] = exactly(objects!(&doc, O::Timestamp(timestamp) => timestamp));
@@ -634,7 +631,6 @@ mod get_repeat {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn under_heading() {
         let doc = parse("* H\n<2012-03-29 Thu 16:40 +2y>");
         let [timestamp] = exactly(objects!(&doc, O::Timestamp(timestamp) => timestamp));
@@ -653,7 +649,6 @@ mod get_repeat {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn no_repeater() {
         let doc = parse("* H\n<2012-03-29 Thu 16:40>");
         let [timestamp] = exactly(objects!(&doc, O::Timestamp(timestamp) => timestamp));
@@ -661,7 +656,6 @@ mod get_repeat {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn later_date() {
         let doc = parse("* H\n<2014-03-04 Tue 16:40 +2y>");
         let [timestamp] = exactly(objects!(&doc, O::Timestamp(timestamp) => timestamp));
@@ -680,7 +674,6 @@ mod get_repeat {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn inside_comment() {
         let doc = parse("* H\n# <2012-03-29 Thu 16:40>");
         assert_eq!(elements!(&doc, E::Comment(_)).len(), 1);
@@ -688,7 +681,6 @@ mod get_repeat {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn inside_example() {
         let doc = parse("* H\n#+BEGIN_EXAMPLE\n<2012-03-29 Thu 16:40>\n#+END_EXAMPLE");
         assert_eq!(elements!(&doc, E::ExampleBlock { .. }).len(), 1);
@@ -696,7 +688,6 @@ mod get_repeat {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn preamble() {
         let doc = parse("<2012-03-29 Thu 16:40 +2y>");
         let [timestamp] = exactly(objects!(&doc, O::Timestamp(timestamp) => timestamp));
@@ -715,7 +706,6 @@ mod get_repeat {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn preamble_without_repeater() {
         let doc = parse("<2012-03-29 Thu 16:40>");
         let [timestamp] = exactly(objects!(&doc, O::Timestamp(timestamp) => timestamp));
@@ -728,7 +718,6 @@ mod timestamp_split_range {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn active_range() {
         let doc = parse("<2012-03-29 Thu>--<2012-03-30 Fri>");
         let [timestamp] = exactly(objects!(&doc, O::Timestamp(timestamp) => timestamp));
@@ -745,7 +734,6 @@ mod timestamp_split_range {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn inactive_range() {
         let doc = parse("[2012-03-29 Thu]--[2012-03-30 Fri]");
         let [timestamp] = exactly(objects!(&doc, O::Timestamp(timestamp) => timestamp));
@@ -762,7 +750,6 @@ mod timestamp_split_range {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn single_date() {
         let doc = parse("[2012-03-29 Thu]");
         let [timestamp] = exactly(objects!(&doc, O::Timestamp(timestamp) => timestamp));
@@ -774,7 +761,6 @@ mod timestamp_split_range {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn diary_expression() {
         let doc = parse("<%%(org-float t 4 2)>");
         let [timestamp] = exactly(objects!(&doc, O::Timestamp(timestamp) => timestamp));

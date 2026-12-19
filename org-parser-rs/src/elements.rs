@@ -11,6 +11,7 @@ pub(crate) use blocks::literal_block_len;
 pub(crate) enum Position {
     Preamble,
     Heading,
+    AfterPlanning,
     Body,
 }
 
@@ -56,9 +57,11 @@ impl<'s> Parser<'s, '_> {
             let post_blank = tail[..tail.len() - after.len()]
                 .split_inclusive('\n')
                 .count();
-            if position != Position::Preamble || !matches!(kind, Kind::Comment(_)) {
-                position = Position::Body;
-            }
+            position = match kind {
+                Kind::Planning(_) => Position::AfterPlanning,
+                Kind::Comment(_) if position == Position::Preamble => Position::Preamble,
+                _ => Position::Body,
+            };
             elements.push(Element {
                 span: self.span(&text[..text.len() - after.len()]),
                 post_blank,
@@ -73,6 +76,17 @@ impl<'s> Parser<'s, '_> {
     fn element_at(&self, text: &'s str, position: Position) -> Match<'s> {
         let line = first_line(text);
         let trimmed = line.trim_matches([' ', '\t', '\n']);
+        if let Some(level) = self.task_level(line) {
+            return Some(self.inline_task(text, line, level));
+        }
+        if position == Position::Heading
+            && let Some(plan) = crate::time::planning(trimmed)
+        {
+            return Some((Kind::Planning(Box::new(plan)), line.len()));
+        }
+        if let Some(clock) = crate::time::clock(trimmed) {
+            return Some((clock, line.len()));
+        }
         if line.starts_with("%%(") {
             return Some((Kind::DiarySexp(trimmed), line.len()));
         }
@@ -176,13 +190,24 @@ impl<'s> Parser<'s, '_> {
     }
 
     fn body(&self, text: &'s str) -> Body<'s> {
+        self.body_at(text, Position::Body)
+    }
+
+    pub(super) fn body_at(&self, text: &'s str, position: Position) -> Body<'s> {
         let contents = skip_blank(text);
         Body {
             span: (!contents.is_empty()).then(|| self.span(contents)),
             pre_blank: text[..text.len() - contents.len()]
                 .split_inclusive('\n')
                 .count(),
-            elements: self.elements(contents, Position::Body),
+            elements: self.elements(
+                contents,
+                if contents.len() == text.len() {
+                    position
+                } else {
+                    Position::Body
+                },
+            ),
         }
     }
 }

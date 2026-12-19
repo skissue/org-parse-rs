@@ -429,7 +429,6 @@ mod property_drawer_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn after_deadline() {
         let doc = parse("* H\nDEADLINE: <2014-03-04 tue.>\n:PROPERTIES:\n:prop: value\n:END:");
         assert_eq!(elements!(&doc, E::PropertyDrawer(_)).len(), 1);

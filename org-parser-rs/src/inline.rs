@@ -80,7 +80,18 @@ impl<'s> Parser<'s, '_> {
             }
             '\\' => tex::backslash(rest, self.config),
             '$' => tex::dollar(rest, prev),
-            '[' => statistics_cookie(rest),
+            '[' | '<' => crate::time::timestamp(rest)
+                .map(|ts| {
+                    let len = ts.raw.len();
+                    (Kind::Timestamp(Box::new(ts)), len)
+                })
+                .or_else(|| {
+                    if ch == '[' {
+                        statistics_cookie(rest)
+                    } else {
+                        None
+                    }
+                }),
             '{' => macro_call(rest),
             '@' => export_snippet(rest),
             _ => None,

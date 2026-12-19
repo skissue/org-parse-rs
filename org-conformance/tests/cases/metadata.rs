@@ -103,7 +103,6 @@ mod affiliated_keywords_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn name_before_clock() {
         let doc =
             parse("#+name: foo\nCLOCK: [2023-10-13 Fri 14:40]--[2023-10-13 Fri 14:51] =>  0:11");
@@ -111,7 +110,6 @@ mod affiliated_keywords_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn name_before_inline_task() {
         let doc = parse_with("#+name: foo\n**** Inlinetask", Setup::InlineTask4);
         assert_eq!(elements!(&doc, E::InlineTask { .. }).len(), 1);
@@ -153,7 +151,6 @@ mod secondary_string_parsing {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn inline_task_title() {
         let doc = parse("*************** Inlinetask");
         let [heading] = exactly(elements!(&doc, E::InlineTask { heading, .. } => heading));

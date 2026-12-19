@@ -1,5 +1,8 @@
 use crate::elements::{Position, literal_block_len};
-use crate::{Context, Document, Heading, Headline, Parser, Section, Todo, first_line, skip_blank};
+use crate::{
+    Context, Document, ElementKind, Heading, Headline, Parser, Section, Todo, first_line,
+    skip_blank,
+};
 use std::{iter::Peekable, num::NonZeroUsize};
 
 pub(super) fn todo_keywords(mut source: &str) -> Vec<Todo<'_>> {
@@ -90,7 +93,8 @@ impl<'s> Parser<'s, '_> {
             .split_inclusive('\n')
             .filter_map(|line| {
                 let level = level(line)?;
-                (level.get() < 15).then(|| (self.span(line).start, level))
+                (level.get() < self.config.inline_task_min_level)
+                    .then(|| (self.span(line).start, level))
             })
             .peekable();
         let end = outline
@@ -134,6 +138,46 @@ impl<'s> Parser<'s, '_> {
             span: self.span(body),
             elements: self.elements(body, position),
         })
+    }
+
+    pub(super) fn task_level(&self, line: &str) -> Option<NonZeroUsize> {
+        level(line).filter(|n| n.get() >= self.config.inline_task_min_level)
+    }
+
+    pub(super) fn inline_task(
+        &self,
+        text: &'s str,
+        line: &'s str,
+        depth: NonZeroUsize,
+    ) -> (ElementKind<'s>, usize) {
+        let heading = self.heading(line.trim_end_matches('\n'), depth);
+        let mut end = line.len();
+        for next in text[end..].split_inclusive('\n') {
+            if let Some(level) = level(next) {
+                if next[level.get()..]
+                    .trim_matches([' ', '\t', '\n'])
+                    .eq_ignore_ascii_case("END")
+                {
+                    let body = self.body_at(&text[line.len()..end], Position::Heading);
+                    return (
+                        ElementKind::InlineTask {
+                            heading,
+                            body: Some(body),
+                        },
+                        end + next.len(),
+                    );
+                }
+                break;
+            }
+            end += next.len();
+        }
+        (
+            ElementKind::InlineTask {
+                heading,
+                body: None,
+            },
+            line.len(),
+        )
     }
 
     fn heading(&self, line: &'s str, level: NonZeroUsize) -> Heading<'s> {

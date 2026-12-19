@@ -32,6 +32,8 @@ pub fn parse_with(input: &str, setup: Setup) -> Document<'_> {
             config.builtin_entities = false;
             config.entities.push("foo".into());
         }
+        Setup::InlineTask3 => config.inline_task_min_level = 3,
+        Setup::InlineTask4 => config.inline_task_min_level = 4,
         _ => {}
     }
     config.parse(input)
