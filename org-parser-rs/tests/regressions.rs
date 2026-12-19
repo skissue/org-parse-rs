@@ -259,6 +259,31 @@ fn ordinary_dates_and_diary_expressions_search_different_time_positions() {
 }
 
 #[test]
+fn diary_fields_can_extend_past_the_first_closing_bracket() {
+    let doc = parse("<%%(foo [bar]) 10:25> end");
+    let [diary] = exactly(objects!(&doc, O::Timestamp(t) => t));
+    assert_eq!(diary.raw, "<%%(foo [bar]");
+    assert!(matches!(diary.start, TimestampStart::Diary("(foo [bar])")));
+    assert_eq!(diary.time.map(|t| (t.hour, t.minute)), Some((10, 25)));
+    let [tail] = exactly(objects!(&doc, O::Text(s) => *s));
+    assert_eq!(tail, ") 10:25> end");
+}
+
+#[test]
+fn diary_date_ranges_consume_the_second_date_but_use_the_diary_times() {
+    let doc = parse("<%%(hi) 12:23-13:00>--[2022-02-03 14:20] <%%(foo)>--<2020-01-01>");
+    let [timed, plain] = exactly(objects!(&doc, O::Timestamp(t) => t));
+    assert_eq!(timed.raw, "<%%(hi) 12:23-13:00>--[2022-02-03 14:20]");
+    assert!(matches!(timed.start, TimestampStart::Diary("(hi)")));
+    assert!(matches!(timed.end, Some(TimestampEnd::DiaryRange(Some(_)))));
+    assert_eq!(timed.time.map(|t| (t.hour, t.minute)), Some((12, 23)));
+    assert_eq!(end_time(timed).map(|t| (t.hour, t.minute)), Some((13, 0)));
+    assert_eq!(plain.raw, "<%%(foo)>--<2020-01-01>");
+    assert!(matches!(plain.end, Some(TimestampEnd::DiaryRange(None))));
+    assert!(end_time(plain).is_none());
+}
+
+#[test]
 fn table_el_keeps_literal_rows_between_complete_rules() {
     let doc = parse("+---+---+\n| *x* | y |\n+---+---+\nAfter");
     let [table] = exactly(elements!(&doc, E::Table { .. }));
@@ -638,6 +663,17 @@ fn unfinished_dates_do_not_consume_the_timestamp_on_the_next_line() {
     let doc = parse(&source);
     let [stamp] = exactly(objects!(&doc, O::Timestamp(stamp) => stamp));
     assert_eq!(stamp.raw, "<2026-12-19>");
+}
+
+#[test]
+fn unfinished_diary_timestamps_do_not_hide_dates_or_later_entries() {
+    let source = format!(
+        "{}<2020-01-01> <%%(a)>\n<%%(foo\n<%%(x)>",
+        "<%%(".repeat(50_000)
+    );
+    let doc = parse(&source);
+    let stamps = objects!(&doc, O::Timestamp(t) => t.raw);
+    assert_eq!(stamps, ["<2020-01-01>", "<%%(a)>", "<%%(x)>"]);
 }
 
 #[test]

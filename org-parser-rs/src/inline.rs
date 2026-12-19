@@ -23,6 +23,7 @@ type Match<'s> = Option<(Kind<'s>, usize)>;
 #[derive(Default)]
 struct Scan {
     no_bracket_close: bool,
+    no_diary_close: bool,
     resume_angles_at: usize,
     last_date_close: Option<usize>,
 }
@@ -41,6 +42,9 @@ impl<'s> Parser<'s, '_> {
         for (i, ch) in text.char_indices() {
             if ch == '\n' {
                 scan.last_date_close = None;
+            }
+            if matches!(ch, '>' | '\n') {
+                scan.no_diary_close = false;
             }
             if i < start {
                 continue;
@@ -167,13 +171,19 @@ impl<'s> Parser<'s, '_> {
             }
             '<' if opener == "<%" => None,
             '[' | '<' => {
-                if (rest.as_bytes().get(1).is_some_and(u8::is_ascii_digit)
-                    || rest.starts_with("<%%("))
-                    && self.has_date_close(rest, scan)
-                    && let Some(ts) = crate::time::timestamp(rest)
+                let diary = rest.starts_with("<%%(");
+                if (diary && !scan.no_diary_close)
+                    || (rest.as_bytes().get(1).is_some_and(u8::is_ascii_digit)
+                        && self.has_date_close(rest, scan))
                 {
-                    let len = ts.raw.len();
-                    return Some((Kind::Timestamp(Box::new(ts)), len));
+                    if let Some(ts) = crate::time::timestamp(rest) {
+                        let len = ts.raw.len();
+                        return Some((Kind::Timestamp(Box::new(ts)), len));
+                    }
+                    // Later diary openers need a ')' before the same '>'.
+                    if diary {
+                        scan.no_diary_close = true;
+                    }
                 }
                 if ch == '[' && context != Context::TableCell {
                     if rest.starts_with("[%") || rest.starts_with("[/") {

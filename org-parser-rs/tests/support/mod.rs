@@ -91,6 +91,7 @@ pub fn end_time(timestamp: &Timestamp<'_>) -> Option<Time> {
     match timestamp.end {
         Some(TimestampEnd::Time(time)) => Some(time),
         Some(TimestampEnd::Date(_, time)) => time.or(timestamp.time),
+        Some(TimestampEnd::DiaryRange(time)) => time,
         None if matches!(timestamp.start, TimestampStart::Diary(_)) => None,
         None => timestamp.time,
     }

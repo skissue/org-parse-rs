@@ -28,6 +28,9 @@ pub enum TimestampStart<'s> {
 pub enum TimestampEnd {
     Time(Time),
     Date(Date, Option<Time>),
+    /// A diary followed by `--<date>` has a date range but no end date
+    /// fields. Only the diary expression can supply an end time.
+    DiaryRange(Option<Time>),
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -186,20 +189,30 @@ fn dated(text: &str) -> Option<(Date, &str, &str)> {
 
 pub(crate) fn timestamp(text: &str) -> Option<Timestamp<'_>> {
     if let Some(diary) = text.strip_prefix("<%%(") {
-        let (body, tail) = diary.split_once('>')?;
-        if body.contains('\n') {
+        let limit = diary.find(['>', '\n'])?;
+        if diary.as_bytes()[limit] == b'\n' {
             return None;
         }
+        let body = &diary[..limit];
         let close = body.rfind(')')?;
         if close == 0 {
             return None;
         }
         let (time, end) = clock_times(&body[close + 1..]).next().unzip();
+        // Validation and time extraction use the full expression. Org's
+        // separate raw-value match stops at either closing bracket.
+        let mut tail = &diary[body.find(']').unwrap_or(limit) + 1..];
+        let end = if let Some((_, _, after)) = tail.strip_prefix("--").and_then(dated) {
+            tail = after;
+            Some(TimestampEnd::DiaryRange(end.flatten()))
+        } else {
+            end.flatten().map(TimestampEnd::Time)
+        };
         return Some(Timestamp {
             raw: &text[..text.len() - tail.len()],
             start: TimestampStart::Diary(&text[3..close + 5]),
             time,
-            end: end.flatten().map(TimestampEnd::Time),
+            end,
             repeater: None,
             warning: None,
         });
