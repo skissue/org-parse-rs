@@ -5,7 +5,6 @@ mod unescape {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn plain() {
         let doc = parse("[[foo]]");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -13,7 +12,6 @@ mod unescape {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn literal_backslash() {
         let doc = parse(r"[[foo\bar]]");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -21,7 +19,6 @@ mod unescape {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn escaped_close_bracket() {
         let doc = parse(r"[[foo\]bar]]");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -29,7 +26,6 @@ mod unescape {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn backslash_then_close_bracket() {
         let doc = parse(r"[[foo\\\]]]");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -37,14 +33,12 @@ mod unescape {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn escaped_description_separator() {
         let doc = parse(r"[[foo\\\][]]");
         assert!(objects!(&doc, O::Link(_)).is_empty());
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn consecutive_closing_brackets() {
         let doc = parse(r"[[foo\\\]\]bar]]");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -52,7 +46,6 @@ mod unescape {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn consecutive_opening_brackets() {
         let doc = parse(r"[[foo\\\[\[bar]]");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -60,7 +53,6 @@ mod unescape {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn empty_bracket_pair() {
         let doc = parse(r"[[foo\\\[\]bar]]");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -68,7 +60,6 @@ mod unescape {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn final_backslash() {
         let doc = parse(r"[[foo\\]]");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -76,7 +67,6 @@ mod unescape {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn bracketed_path() {
         let doc = parse(r"[[\[foo\]]]");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -84,7 +74,6 @@ mod unescape {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn nested_brackets() {
         let doc = parse(r"[[\[\[\[foo\]\]\]]]");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -92,7 +81,6 @@ mod unescape {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn embedded_bracket_link() {
         let doc = parse(r"[[\[\[foo\]\] bar]]");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));

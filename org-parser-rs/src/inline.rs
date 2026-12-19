@@ -1,6 +1,7 @@
 use crate::{Object, ObjectKind as Kind, Parser, syntax::is_word};
 
 mod citation;
+mod link;
 mod tex;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -10,6 +11,7 @@ pub(crate) enum Context {
     TableCell,
     Keyword,
     CitationAffix,
+    Link,
     RadioTarget,
 }
 
@@ -88,6 +90,13 @@ impl<'s> Parser<'s, '_> {
             'c' | 's' if context != Context::TableCell && !prev.is_some_and(is_word) => {
                 crate::babel::inline(rest)
             }
+            '{' => macro_call(rest),
+            '@' => export_snippet(rest),
+            '[' if context == Context::Link => statistics_cookie(rest),
+            _ if context == Context::Link => None,
+            '[' if context != Context::CitationAffix && rest.starts_with("[[") => {
+                self.bracket_link(rest)
+            }
             '<' if rest.starts_with("<<") => {
                 if let Some(text) = rest.strip_prefix("<<<") {
                     let value = target_value(text, ">>>")?;
@@ -118,8 +127,6 @@ impl<'s> Parser<'s, '_> {
                         None
                     }
                 }),
-            '{' => macro_call(rest),
-            '@' => export_snippet(rest),
             _ => None,
         }
     }

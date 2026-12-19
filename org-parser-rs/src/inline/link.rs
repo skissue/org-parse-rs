@@ -1,0 +1,190 @@
+use super::{Context, Kind, Match, Object, Parser};
+use crate::{Link, LinkFormat};
+use std::borrow::Cow;
+
+// Protocols registered in a fresh Org buffer.
+const PROTOCOLS: &[&str] = &[
+    "bbdb",
+    "bibtex",
+    "docview",
+    "doi",
+    "elisp",
+    "eww",
+    "file",
+    "file+emacs",
+    "file+sys",
+    "ftp",
+    "gnus",
+    "help",
+    "http",
+    "https",
+    "id",
+    "info",
+    "irc",
+    "mailto",
+    "mhe",
+    "news",
+    "rmail",
+    "shell",
+    "shortdoc",
+    "w3m",
+];
+
+fn protocol(text: &str) -> Option<(&str, &str)> {
+    let len = text
+        .bytes()
+        .take_while(|b| b.is_ascii_alphanumeric() || *b == b'+')
+        .count();
+    let (name, rest) = text.split_at(len);
+    let path = rest.strip_prefix(':')?;
+    PROTOCOLS
+        .iter()
+        .any(|s| s.eq_ignore_ascii_case(name))
+        .then_some((name, path))
+}
+
+/// The address cannot contain an unescaped bracket. The description is
+/// nonempty and ends at the first double close, even inside other markup.
+fn bracket_parts(text: &str) -> Option<(&str, Option<&str>)> {
+    let mut fallback = None;
+    for (i, delimiter) in text.match_indices(['[', ']']) {
+        let address = &text[..i];
+        if address.is_empty() {
+            return None;
+        }
+        let slashes = address.len() - address.trim_end_matches('\\').len();
+        if slashes == 1 {
+            continue;
+        }
+        let tail = &text[i + 1..];
+        if delimiter == "]" {
+            if tail.starts_with(']') {
+                if slashes.is_multiple_of(2) {
+                    return Some((address, None));
+                }
+                fallback = Some((address, None));
+            } else if let Some(description) = tail.strip_prefix('[')
+                && let Some(first) = description.chars().next()
+                && let Some(end) = description[first.len_utf8()..].find("]]")
+            {
+                return Some((address, Some(&description[..first.len_utf8() + end])));
+            }
+        }
+        // Three or more slashes can also be read as a literal run followed
+        // by an escape. Prefer the escaped close for an odd run.
+        if slashes < 3 {
+            break;
+        }
+    }
+    fallback
+}
+
+fn join_lines<'s>(mut text: &'s str, separator: &str) -> Cow<'s, str> {
+    if !text.contains('\n') {
+        return text.into();
+    }
+    let mut result = String::with_capacity(text.len());
+    while let Some((line, next)) = text.split_once('\n') {
+        result.push_str(line.trim_end_matches([' ', '\t']));
+        result.push_str(separator);
+        text = next.trim_start_matches([' ', '\t']);
+    }
+    result.push_str(text);
+    result.into()
+}
+
+fn decode(address: &str) -> Cow<'_, str> {
+    let raw = join_lines(address, " ");
+    if !raw.contains(['[', ']']) && !raw.ends_with('\\') {
+        return raw;
+    }
+    let mut result = String::with_capacity(raw.len());
+    let mut start = 0;
+    for (i, bracket) in raw.match_indices(['[', ']']).chain([(raw.len(), "")]) {
+        let part = &raw[start..i];
+        let literal = part.trim_end_matches('\\');
+        let slashes = part.len() - literal.len();
+        result.push_str(&part[..literal.len() + slashes / 2]);
+        result.push_str(bracket);
+        start = i + bracket.len();
+    }
+    result.into()
+}
+
+fn file_path(path: &str) -> &str {
+    if !path.starts_with("//") {
+        return path;
+    }
+    let rest = path.trim_start_matches('/');
+    let slashes = path.len() - rest.len();
+    let mut drive = rest.chars();
+    drive.next();
+    if drive.as_str().starts_with(":/") {
+        rest
+    } else if slashes > 2 {
+        &path[slashes - 1..]
+    } else {
+        path
+    }
+}
+
+fn link<'s>(raw: Cow<'s, str>, format: LinkFormat, contents: Vec<Object<'s>>) -> Link<'s> {
+    // Keep subfields borrowed unless the address itself was rewritten.
+    let part = |s: &str| match &raw {
+        Cow::Borrowed(input) => Cow::Borrowed(&input[input.substr_range(s).unwrap()]),
+        Cow::Owned(_) => Cow::Owned(s.to_owned()),
+    };
+    let explicit = protocol(&raw);
+    let (mut kind, mut path) = if let Some((name, path)) = explicit {
+        (part(name), path)
+    } else if raw.starts_with('/')
+        || raw.starts_with("./")
+        || raw.starts_with("../")
+        || raw.starts_with("~/")
+        || raw == "~"
+    {
+        (Cow::Borrowed("file"), raw.as_ref())
+    } else if raw.starts_with('(') && raw.ends_with(')') {
+        (Cow::Borrowed("coderef"), &raw[1..raw.len() - 1])
+    } else if let Some(id) = raw.strip_prefix('#') {
+        (Cow::Borrowed("custom-id"), id)
+    } else {
+        (Cow::Borrowed("fuzzy"), raw.as_ref())
+    };
+    let mut application = None;
+    let mut search_option = None;
+    if kind
+        .get(..4)
+        .is_some_and(|s| s.eq_ignore_ascii_case("file"))
+    {
+        application = explicit
+            .and_then(|(name, _)| name.split_once('+'))
+            .map(|(_, app)| part(app));
+        kind = Cow::Borrowed("file");
+        if let Some((filename, option)) = path.split_once("::") {
+            path = filename;
+            search_option = Some(part(option));
+        }
+        path = file_path(path);
+    }
+    Link {
+        format,
+        kind,
+        explicit_type: explicit.is_some(),
+        path: part(path),
+        raw,
+        application,
+        search_option,
+        contents,
+    }
+}
+
+impl<'s> Parser<'s, '_> {
+    pub(super) fn bracket_link(&self, text: &'s str) -> Match<'s> {
+        let (address, description) = bracket_parts(&text[2..])?;
+        let len = address.len() + 4 + description.map_or(0, |s| s.len() + 2);
+        let contents = description.map_or_else(Vec::new, |s| self.objects(s, Context::Link));
+        let link = link(decode(address), LinkFormat::Bracket, contents);
+        Some((Kind::Link(Box::new(link)), len))
+    }
+}

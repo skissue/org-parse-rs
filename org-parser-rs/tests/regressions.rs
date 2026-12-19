@@ -440,3 +440,81 @@ fn babel_requires_an_org_word_boundary() {
     assert_eq!(value, "yes");
     assert_eq!(call.name, "f");
 }
+
+#[test]
+fn bracket_links_keep_source_spans_and_restrict_description_markup() {
+    let doc = parse("Æ [[../é::A][Bold *é*]] \t tail");
+    let [object] = exactly(objects!(&doc, O::Link(_)));
+    let O::Link(link) = &object.kind else {
+        panic!()
+    };
+    assert_eq!(
+        &doc.source[object.span.clone()],
+        "[[../é::A][Bold *é*]] \t "
+    );
+    assert_eq!(object.post_blank, 3);
+    assert_eq!(link.format, LinkFormat::Bracket);
+    assert!(!link.explicit_type);
+    assert_eq!(link.kind, "file");
+    assert_eq!(link.raw, "../é::A");
+    assert_eq!(link.path, "../é");
+    assert_eq!(link.search_option.as_deref(), Some("A"));
+    assert_objects!(link.contents, [O::Text("Bold "), O::Bold(_)]);
+    let [bold] = exactly(objects!(&doc, O::Bold(_)));
+    assert_eq!(&doc.source[bold.span.clone()], "*é*");
+}
+
+#[test]
+fn link_description_excludes_targets_notes_and_dates() {
+    let doc = parse("[[a][*bold* [fn:x] <2020-01-01> file:ab {{{m}}} [33%] src_c{x} <<foo>>]]");
+    let [link] = exactly(objects!(&doc, O::Link(link) => link));
+    assert_objects!(
+        link.contents,
+        [
+            O::Bold(_),
+            O::Text("[fn:x] <2020-01-01> file:ab "),
+            O::Macro { .. },
+            O::StatisticsCookie("[33%]"),
+            O::InlineSrcBlock { .. },
+            O::Text("<<foo>>"),
+        ]
+    );
+}
+
+#[test]
+fn file_link_preserves_application_case_and_splits_at_first_search() {
+    let doc =
+        parse("[[FILE+SYS:///C:/path  \n  file::y::a]] [[file://host/share::]] [[file+other:foo]]");
+    let [drive, remote, unknown] = exactly(objects!(&doc, O::Link(link) => link));
+    assert!(drive.explicit_type);
+    assert_eq!(drive.kind, "file");
+    assert_eq!(drive.application.as_deref(), Some("SYS"));
+    assert_eq!(drive.raw, "FILE+SYS:///C:/path file::y::a");
+    assert_eq!(drive.path, "C:/path file");
+    assert_eq!(drive.search_option.as_deref(), Some("y::a"));
+    assert_eq!(remote.path, "//host/share");
+    assert_eq!(remote.search_option.as_deref(), Some(""));
+    assert_eq!(unknown.kind, "fuzzy");
+    assert_eq!(unknown.path, "file+other:foo");
+}
+
+#[test]
+fn bracket_link_distinguishes_escaped_delimiters_and_literal_slashes() {
+    let doc = parse(concat!(
+        r"[[a\\[b]]",
+        "\n\n",
+        r"[[a\\\\[b]] [[a\\\][é]] [[x][]]"
+    ));
+    let [escaped, described] = exactly(objects!(&doc, O::Link(link) => link));
+    assert_eq!(escaped.path, r"a\\[b");
+    assert_eq!(described.path, r"a\");
+    assert_objects!(described.contents, [O::Text("é")]);
+}
+
+#[test]
+fn malformed_link_leaves_display_math_delimiters_visible() {
+    let doc = parse(r"[[a\\[b]] [[a\\\\[b]] [[a\\\][é]] [[x][]]");
+    assert!(objects!(&doc, O::Link(_)).is_empty());
+    let [fragment] = exactly(objects!(&doc, O::LatexFragment(value) => *value));
+    assert_eq!(fragment, r"\[b]] [[a\\\\[b]] [[a\\\]");
+}

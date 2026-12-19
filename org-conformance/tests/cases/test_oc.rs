@@ -651,7 +651,6 @@ mod parse_objects {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn link() {
         let doc = parse("[[link]]");
         let [contents] = exactly(elements!(&doc, E::Paragraph(contents) => contents));

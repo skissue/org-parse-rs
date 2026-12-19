@@ -439,7 +439,6 @@ mod context {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn link_in_inline_footnote() {
         let doc = parse("[fn::[[https://orgmode.org]]]");
         let [parent] = exactly(

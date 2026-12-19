@@ -104,7 +104,6 @@ mod link_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn bracket_description() {
         let doc = parse("[[https://orgmode.org][Orgmode.org]]");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -112,7 +111,6 @@ mod link_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn bracket_protocol() {
         let doc = parse("[[https://orgmode.org]]");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -136,7 +134,6 @@ mod link_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn custom_id() {
         let doc = parse("[[#some-id]]");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -144,7 +141,6 @@ mod link_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn code_reference() {
         let doc = parse("[[(reference)]]");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -152,7 +148,6 @@ mod link_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn fuzzy_target() {
         let doc = parse("[[target-or-title]]");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -160,7 +155,6 @@ mod link_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn file_search() {
         let doc = parse("[[file:projects.org::*task title]]");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -170,7 +164,6 @@ mod link_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn file_application() {
         let doc = parse("[[file+emacs:projects.org]]");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -180,7 +173,6 @@ mod link_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn file_uri() {
         let doc = parse("[[file:///notes/projects.org]]");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -188,7 +180,6 @@ mod link_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn absolute_file_path() {
         let doc = parse("[[file:/notes/projects.org]]");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -196,7 +187,6 @@ mod link_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn multiline_shell_path() {
         let doc = parse("[[shell:ls\n*.org]]");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));

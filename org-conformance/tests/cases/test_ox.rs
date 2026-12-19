@@ -327,7 +327,6 @@ mod inline_image_p {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn custom_id_without_description() {
         let doc = parse("[[#id]]");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
@@ -342,7 +341,6 @@ mod insert_image_links {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn file_path_is_description_text() {
         let doc = parse("[[https://orgmode.org][file:image.png]]");
         let [link] = exactly(objects!(&doc, O::Link(link) => link));
