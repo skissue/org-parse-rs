@@ -3,7 +3,7 @@ use crate::inline::target_value;
 use crate::syntax::{case_fold, is_alnum};
 use crate::{
     AffiliatedKind, Context, Document, Element, ElementKind, Heading, Headline, LinkFormat, Object,
-    ObjectKind, Parser, RowKind, Section, Table, Todo, skip_blank,
+    ObjectKind, Parser, RowKind, Section, Table, Todo, first_line, skip_blank,
 };
 use std::{
     borrow::Cow, cmp::Reverse, collections::VecDeque, iter::Peekable, num::NonZeroUsize, ops::Range,
@@ -40,29 +40,37 @@ fn level(line: &str) -> Option<NonZeroUsize> {
     NonZeroUsize::new(line.len() - rest.len())
 }
 
-// Org searches as far as the first valid cookie, even past ordinary words.
-fn priority(text: &str) -> (Option<usize>, &str) {
-    for (pos, _) in text.match_indices("[#") {
-        let rest = &text[pos + 2..];
-        let (value, len) = match rest.as_bytes() {
-            [letter, b']', ..] if letter.is_ascii_alphabetic() => (*letter as usize, 2),
-            [digit @ b'0'..=b'9', b']', ..] => ((digit - b'0') as usize, 2),
-            [b'1'..=b'6', b'0'..=b'9', b']', ..] => {
-                let number = rest[..2].parse().unwrap();
-                if number > 64 {
-                    continue;
-                }
-                (number, 3)
-            }
-            _ => continue,
-        };
-        let tail = &rest[len..];
-        return (Some(value), tail.strip_prefix(' ').unwrap_or(tail));
+fn priority_cookie(rest: &str) -> Option<(usize, &str)> {
+    let (value, len) = match rest.as_bytes() {
+        [letter, b']', ..] if letter.is_ascii_alphabetic() => (*letter as usize, 2),
+        [digit @ b'0'..=b'9', b']', ..] => ((digit - b'0') as usize, 2),
+        [b'1'..=b'5', b'0'..=b'9', b']', ..] | [b'6', b'0'..=b'4', b']', ..] => {
+            (rest[..2].parse().unwrap(), 3)
+        }
+        _ => return None,
+    };
+    Some((value, &rest[len..]))
+}
+
+fn split_tags<'s>(line: &str, rest: &'s str) -> (&'s str, Option<&'s str>) {
+    let rest = rest.trim_end_matches([' ', '\t']);
+    let last = rest.rsplit([' ', '\t']).next().unwrap();
+    if let Some(group) = last.strip_prefix(':').and_then(|s| s.strip_suffix(':'))
+        && !group.is_empty()
+        && line
+            .trim_end_matches([' ', '\t'])
+            .strip_suffix(last)
+            .is_some_and(|s| s.ends_with([' ', '\t']))
+        && group.chars().all(|c| is_alnum(c) || "_@#%:".contains(c))
+    {
+        let title = rest[..rest.len() - last.len()].trim_end_matches([' ', '\t']);
+        return (title, Some(group));
     }
-    (None, text)
+    (rest, None)
 }
 
 struct Discovery<'s> {
+    titles: Vec<&'s str>,
     targets: Vec<&'s str>,
     // From the bracket link's start through the end of its sibling group.
     probes: Option<Vec<(Range<usize>, Cow<'s, str>)>>,
@@ -83,12 +91,12 @@ impl<'s> Parser<'s, '_> {
         let mut end = 0;
         let mut candidate = false;
         let mut discovery = Discovery {
+            titles: Vec::new(),
             targets: Vec::new(),
             probes: self.source.contains("<<<").then(Vec::new),
         };
         for line in self.source.split_inclusive('\n').chain([""]) {
-            let level = self.headline_level(line);
-            if line.is_empty() || level.is_some() {
+            if line.is_empty() || self.headline_level(line).is_some() {
                 let position = if start == 0 {
                     Position::Preamble
                 } else {
@@ -99,11 +107,8 @@ impl<'s> Parser<'s, '_> {
                 {
                     self.visit_elements(&mut section.elements, &mut Pass::Settings(&mut discovery));
                 }
-                if let Some(level) = level
-                    && line.contains("<<<")
-                {
-                    let mut heading = self.heading(line.trim_end_matches('\n'), level);
-                    self.visit_objects(&mut heading.title, &mut Pass::Settings(&mut discovery));
+                if line.contains("<<<") {
+                    discovery.titles.push(line.trim_end_matches('\n'));
                 }
                 candidate = false;
                 start = end + line.len();
@@ -114,6 +119,32 @@ impl<'s> Parser<'s, '_> {
                 candidate = true;
             }
             end += line.len();
+        }
+        if self.todos.is_empty() {
+            self.todos.extend([
+                Todo {
+                    keyword: "TODO",
+                    done: false,
+                },
+                Todo {
+                    keyword: "DONE",
+                    done: true,
+                },
+            ]);
+        }
+        // A later TODO declaration can move the start of a title. Merge
+        // deferred titles back into the source order of the body objects.
+        if !discovery.titles.is_empty() {
+            for line in std::mem::take(&mut discovery.titles) {
+                let mut title = self.objects(self.discovery_title(line), Context::Title);
+                self.visit_objects(&mut title, &mut Pass::Settings(&mut discovery));
+            }
+            discovery
+                .targets
+                .sort_by_key(|value| self.span(value).start);
+            if let Some(probes) = &mut discovery.probes {
+                probes.sort_by_key(|(range, _)| range.start);
+            }
         }
         // Org asks for the context at the final '>' of every candidate,
         // even one inside code. Only links on the way to that position can
@@ -152,18 +183,6 @@ impl<'s> Parser<'s, '_> {
         for group in self.radio_targets.values_mut() {
             group.sort_by_cached_key(|value| Reverse(value.chars().count()));
             group.dedup();
-        }
-        if self.todos.is_empty() {
-            self.todos.extend([
-                Todo {
-                    keyword: "TODO",
-                    done: false,
-                },
-                Todo {
-                    keyword: "DONE",
-                    done: true,
-                },
-            ]);
         }
     }
 
@@ -289,7 +308,12 @@ impl<'s> Parser<'s, '_> {
                 | E::SpecialBlock { body, .. } => self.visit_elements(&mut body.elements, pass),
                 E::InlineTask { heading, body } => {
                     match pass {
-                        Pass::Settings(_) => self.visit_objects(&mut heading.title, pass),
+                        Pass::Settings(discovery) => {
+                            let line = first_line(&self.source[element.span.start..]);
+                            if line.contains("<<<") {
+                                discovery.titles.push(line.trim_end_matches('\n'));
+                            }
+                        }
                         Pass::Links(titles) => titles.push_back(&mut heading.title),
                     }
                     if let Some(body) = body {
@@ -429,21 +453,43 @@ impl<'s> Parser<'s, '_> {
         (ElementKind::InlineTask { heading, body }, len)
     }
 
-    fn heading(&self, line: &'s str, level: NonZeroUsize) -> Heading<'s> {
-        let mut rest = line[level.get()..].trim_start_matches([' ', '\t']);
+    fn split_todo(&self, rest: &'s str) -> (Option<Todo<'s>>, &'s str) {
         let word = rest.split(' ').next().unwrap();
-        let todo = self
-            .todos
-            .iter()
-            .find(|state| state.keyword == word)
-            .map(|state| Todo {
-                keyword: word,
-                done: state.done,
-            });
-        if todo.is_some() {
-            rest = rest[word.len()..].trim_start_matches([' ', '\t']);
+        let Some(state) = self.todos.iter().find(|state| state.keyword == word) else {
+            return (None, rest);
+        };
+        let todo = Todo {
+            keyword: word,
+            done: state.done,
+        };
+        (Some(todo), &rest[word.len()..])
+    }
+
+    // org-element-context uses a case-sensitive heading prefix with literal
+    // spaces. The full headline parser instead searches for a priority anywhere.
+    fn discovery_title(&self, line: &'s str) -> &'s str {
+        let (_, rest) = self.split_todo(line.trim_start_matches('*').trim_start_matches(' '));
+        let mut rest = rest.trim_start_matches(' ');
+        if let Some(cookie) = rest.strip_prefix("[#")
+            && !cookie.starts_with(|c: char| c.is_ascii_lowercase())
+            && let Some((_, tail)) = priority_cookie(cookie)
+            && tail.starts_with(' ')
+        {
+            rest = tail.trim_start_matches(' ');
         }
-        let (priority, mut rest) = priority(rest);
+        let (title, _) = split_tags(line, rest);
+        title.strip_prefix("COMMENT").unwrap_or(title)
+    }
+
+    fn heading(&self, line: &'s str, level: NonZeroUsize) -> Heading<'s> {
+        let (todo, rest) = self.split_todo(line[level.get()..].trim_start_matches([' ', '\t']));
+        let rest = rest.trim_start_matches([' ', '\t']);
+        let (priority, mut rest) = rest
+            .match_indices("[#")
+            .find_map(|(i, _)| priority_cookie(&rest[i + 2..]))
+            .map_or((None, rest), |(value, tail)| {
+                (Some(value), tail.strip_prefix(' ').unwrap_or(tail))
+            });
         let commented = rest == "COMMENT" || rest.starts_with("COMMENT ");
         if commented {
             rest = &rest["COMMENT".len()..];
@@ -451,20 +497,8 @@ impl<'s> Parser<'s, '_> {
         // A tag group or whitespace can leave an empty text node, whereas
         // metadata ending exactly at end of line leaves no title objects.
         let has_title = !rest.is_empty() || line.ends_with([' ', '\t']);
-        rest = rest.trim_matches([' ', '\t']);
-        let mut tags = Vec::new();
-        let last = rest.rsplit([' ', '\t']).next().unwrap();
-        if let Some(group) = last.strip_prefix(':').and_then(|s| s.strip_suffix(':'))
-            && !group.is_empty()
-            && line
-                .trim_end_matches([' ', '\t'])
-                .strip_suffix(last)
-                .is_some_and(|s| s.ends_with([' ', '\t']))
-            && group.chars().all(|c| is_alnum(c) || "_@#%:".contains(c))
-        {
-            tags.extend(group.split(':'));
-            rest = rest[..rest.len() - last.len()].trim_end_matches([' ', '\t']);
-        }
+        let (rest, group) = split_tags(line, rest.trim_start_matches([' ', '\t']));
+        let tags = group.into_iter().flat_map(|s| s.split(':')).collect();
         let title = if has_title {
             self.objects(rest, Context::Title)
         } else {
