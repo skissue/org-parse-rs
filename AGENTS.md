@@ -1,4 +1,5 @@
-- Match `org-element-parse-buffer` in Org 9.8.13 on Emacs 30.1 for whole documents at full depth. Every parsing difference is a bug, even when the syntax draft or a helper disagrees.
+- Match `org-element-parse-buffer` in Org 9.8.13 for whole documents at full depth. Every parsing difference is a bug, even when the syntax draft or a helper disagrees.
+- Use `org-emacs` inside `nix-shell` for reference checks. Plain `emacs` loads its bundled Org.
 - Use red/green TDD. Enable or add a failing test in `org-conformance` before changing `org-parser-rs`. Leave it enabled once it passes.
 - Keep translated Org tests in `org-conformance` (GPL-3.0-or-later). The test crate may dev-depend on `org-parser-rs` (MIT), never the reverse.
 - Use Conventional Commits. Include a scope for changes to a specific component (`fix(thingy): broken thing`) and omit it for project-wide changes (`feat: xyz`).
