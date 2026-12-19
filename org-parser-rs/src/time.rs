@@ -187,31 +187,50 @@ fn dated(text: &str) -> Option<(Date, &str, &str)> {
     Some((date, &tail[..n], &tail[n + 1..]))
 }
 
-pub(crate) fn timestamp(text: &str) -> Option<Timestamp<'_>> {
+/// Openers before the same `>` or newline share the final `)` and time
+/// fields, even when a `]` ends the first timestamp's raw value early.
+pub(crate) struct DiaryTail<'s> {
+    suffix: &'s str,
+    time: Option<Time>,
+    end: Option<Time>,
+}
+
+fn diary_tail(diary: &str) -> Option<DiaryTail<'_>> {
+    let limit = diary.find(['>', '\n'])?;
+    if diary.as_bytes()[limit] == b'\n' {
+        return None;
+    }
+    let body = &diary[..limit];
+    let suffix = &body[body.rfind(')')?..];
+    let (time, end) = clock_times(&suffix[1..]).next().unzip();
+    Some(DiaryTail {
+        suffix,
+        time,
+        end: end.flatten(),
+    })
+}
+
+pub(crate) fn timestamp<'s>(
+    text: &'s str,
+    cache: &mut Option<Option<DiaryTail<'s>>>,
+) -> Option<Timestamp<'s>> {
     if let Some(diary) = text.strip_prefix("<%%(") {
-        let limit = diary.find(['>', '\n'])?;
-        if diary.as_bytes()[limit] == b'\n' {
-            return None;
-        }
-        let body = &diary[..limit];
-        let close = body.rfind(')')?;
+        let fields = cache.get_or_insert_with(|| diary_tail(diary)).as_ref()?;
+        let close = diary.substr_range(fields.suffix)?.start;
         if close == 0 {
             return None;
         }
-        let (time, end) = clock_times(&body[close + 1..]).next().unzip();
-        // Validation and time extraction use the full expression. Org's
-        // separate raw-value match stops at either closing bracket.
-        let mut tail = &diary[body.find(']').unwrap_or(limit) + 1..];
+        let mut tail = &diary[diary.find(['>', ']'])? + 1..];
         let end = if let Some((_, _, after)) = tail.strip_prefix("--").and_then(dated) {
             tail = after;
-            Some(TimestampEnd::DiaryRange(end.flatten()))
+            Some(TimestampEnd::DiaryRange(fields.end))
         } else {
-            end.flatten().map(TimestampEnd::Time)
+            fields.end.map(TimestampEnd::Time)
         };
         return Some(Timestamp {
             raw: &text[..text.len() - tail.len()],
             start: TimestampStart::Diary(&text[3..close + 5]),
-            time,
+            time: fields.time,
             end,
             repeater: None,
             warning: None,
@@ -253,7 +272,7 @@ pub(crate) fn planning(line: &str) -> Option<Planning<'_>> {
     let mut result = Planning::default();
     for (i, _) in line.match_indices(':') {
         let prefix = &line[..i];
-        let value = || timestamp(line[i + 1..].trim_start_matches([' ', '\t']));
+        let value = || timestamp(line[i + 1..].trim_start_matches([' ', '\t']), &mut None);
         if prefix.ends_with("SCHEDULED") {
             result.scheduled = value();
         }
@@ -307,7 +326,7 @@ pub(crate) fn clock(line: &str) -> Option<ElementKind<'_>> {
         return None;
     }
     Some(ElementKind::Clock {
-        timestamp: timestamp(stamp).map(Box::new),
+        timestamp: timestamp(stamp, &mut None).map(Box::new),
         duration,
     })
 }

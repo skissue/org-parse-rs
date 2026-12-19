@@ -679,6 +679,32 @@ fn unfinished_diary_timestamps_do_not_hide_dates_or_later_entries() {
 }
 
 #[test]
+fn overlapping_diary_expressions_share_times_but_have_distinct_spans() {
+    let count = 50_000;
+    let source = format!(
+        "{}) 12:03-14:04> <%%(a) 09:58> <%%(a)]<%%(b>",
+        "<%%(x]".repeat(count)
+    );
+    let doc = parse(&source);
+    let stamps = objects!(&doc, O::Timestamp(t) => t);
+    assert_eq!(stamps.len(), count + 2);
+    for (i, stamp) in stamps[..count].iter().enumerate() {
+        let TimestampStart::Diary(expr) = stamp.start else {
+            panic!()
+        };
+        assert_eq!(expr.len(), (count - i) * 6 - 2);
+        assert_eq!(stamp.raw, "<%%(x]");
+        assert_eq!(stamp.time.map(|t| (t.hour, t.minute)), Some((12, 3)));
+        assert_eq!(end_time(stamp).map(|t| (t.hour, t.minute)), Some((14, 4)));
+    }
+    assert_eq!(
+        stamps[count].time.map(|t| (t.hour, t.minute)),
+        Some((9, 58))
+    );
+    assert_eq!(stamps[count + 1].raw, "<%%(a)]");
+}
+
+#[test]
 fn plain_links_need_two_units_and_stop_at_unmatched_or_deep_groups() {
     let doc = parse(
         "cat:file:ab. file:x file:[] file:(a) file:x([]) file:x[a> file:aa((())) file:aa---! file:a✪ file:abc。，",

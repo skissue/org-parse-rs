@@ -19,11 +19,11 @@ pub(crate) enum Context {
 /// A successful match gives the object and its byte length before post-blank.
 type Match<'s> = Option<(Kind<'s>, usize)>;
 
-/// Failed searches can rule out later openers within the same inline region.
+/// Reuse delimiter searches within the same inline region.
 #[derive(Default)]
-struct Scan {
+struct Scan<'s> {
     no_bracket_close: bool,
-    no_diary_close: bool,
+    diary: Option<Option<crate::time::DiaryTail<'s>>>,
     resume_angles_at: usize,
     last_date_close: Option<usize>,
 }
@@ -44,7 +44,7 @@ impl<'s> Parser<'s, '_> {
                 scan.last_date_close = None;
             }
             if matches!(ch, '>' | '\n') {
-                scan.no_diary_close = false;
+                scan.diary = None;
             }
             if i < start {
                 continue;
@@ -95,7 +95,7 @@ impl<'s> Parser<'s, '_> {
         ch: char,
         context: Context,
         radio: Option<(usize, &'s str)>,
-        scan: &mut Scan,
+        scan: &mut Scan<'s>,
     ) -> Match<'s> {
         if ch == '$'
             && let Some(fragment) = tex::dollar(rest, prev)
@@ -171,19 +171,13 @@ impl<'s> Parser<'s, '_> {
             }
             '<' if opener == "<%" => None,
             '[' | '<' => {
-                let diary = rest.starts_with("<%%(");
-                if (diary && !scan.no_diary_close)
+                if (rest.starts_with("<%%(")
                     || (rest.as_bytes().get(1).is_some_and(u8::is_ascii_digit)
-                        && self.has_date_close(rest, scan))
+                        && self.has_date_close(rest, scan)))
+                    && let Some(ts) = crate::time::timestamp(rest, &mut scan.diary)
                 {
-                    if let Some(ts) = crate::time::timestamp(rest) {
-                        let len = ts.raw.len();
-                        return Some((Kind::Timestamp(Box::new(ts)), len));
-                    }
-                    // Later diary openers need a ')' before the same '>'.
-                    if diary {
-                        scan.no_diary_close = true;
-                    }
+                    let len = ts.raw.len();
+                    return Some((Kind::Timestamp(Box::new(ts)), len));
                 }
                 if ch == '[' && context != Context::TableCell {
                     if rest.starts_with("[%") || rest.starts_with("[/") {
