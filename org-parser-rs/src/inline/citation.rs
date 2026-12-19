@@ -1,11 +1,11 @@
 use super::{Context::CitationAffix, Kind, Match, Object, Parser, square_group};
+use crate::syntax::is_word;
 use std::ops::Range;
 
 fn next_key(text: &str) -> Option<Range<usize>> {
     text.match_indices('@').find_map(|(at, _)| {
-        let tail = text[at + 1..].trim_start_matches(|c: char| {
-            c.is_alphanumeric() || "-.:?!`'/*@+|(){}<>&_^$#%~".contains(c)
-        });
+        let tail = text[at + 1..]
+            .trim_start_matches(|c| is_word(c) || "-.:?!`/*@+|(){}<>&_^#~".contains(c));
         let end = text.len() - tail.len();
         (end > at + 1).then_some(at..end)
     })
@@ -13,6 +13,9 @@ fn next_key(text: &str) -> Option<Range<usize>> {
 
 impl<'s> Parser<'s, '_> {
     pub(super) fn citation(&self, text: &'s str) -> Match<'s> {
+        if !text.get(..5)?.eq_ignore_ascii_case("[cite") {
+            return None;
+        }
         let group = square_group(text)?;
         let (style, body) = group[5..group.len() - 1].split_once(':')?;
         let style = if style.is_empty() {

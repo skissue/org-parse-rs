@@ -392,3 +392,48 @@ fn radio_target_parses_only_minimal_markup() {
     assert!(objects!(&doc, O::InlineSrcBlock { .. }).is_empty());
     assert!(objects!(&doc, O::Macro { .. }).is_empty());
 }
+
+#[test]
+fn footnotes_and_citations_use_org_word_syntax() {
+    let doc = parse("x[fn:50%$'] [cite:@Jose\u{301}’s]\n[fn:50%$'] y");
+    let [reference] = exactly(objects!(&doc, O::FootnoteReference { label, .. } => *label));
+    let [definition] = exactly(elements!(&doc, E::FootnoteDefinition { label, .. } => *label));
+    assert_eq!(reference, Some("50%$'"));
+    assert_eq!(definition, "50%$'");
+    let [(key, suffix)] =
+        exactly(objects!(&doc, O::CitationReference { key, suffix, .. } => (*key, suffix)));
+    assert_eq!(key, "Jose\u{301}");
+    assert_objects!(suffix, [O::Text("’s")]);
+}
+
+#[test]
+fn only_the_first_inline_prefix_letter_requires_lowercase() {
+    let doc = parse("x[fN:1] [cITE:@a] [FN:2] [Cite:@b]");
+    let [reference] = exactly(objects!(&doc, O::FootnoteReference { label, .. } => *label));
+    let [key] = exactly(objects!(&doc, O::CitationReference { key, .. } => *key));
+    assert_eq!(reference, Some("1"));
+    assert_eq!(key, "a");
+}
+
+#[test]
+fn crlf_blanks_count_only_at_the_end_of_a_footnote() {
+    let doc = parse("[fn:1] a\r\n\r\n\r\nb\r\n\r\n");
+    let section = doc.preamble.unwrap();
+    let [definition] = &section.elements[..] else {
+        panic!()
+    };
+    let ElementKind::FootnoteDefinition { body, .. } = &definition.kind else {
+        panic!()
+    };
+    assert_eq!(body.span, Some(7..17));
+    assert_eq!(definition.post_blank, 1);
+}
+
+#[test]
+fn babel_requires_an_org_word_boundary() {
+    let doc = parse("a%src_C{x} a\u{301}call_test() _src_C{yes} .call_f()");
+    let [value] = exactly(objects!(&doc, O::InlineSrcBlock { value, .. } => *value));
+    let [call] = exactly(objects!(&doc, O::InlineBabelCall(call) => call));
+    assert_eq!(value, "yes");
+    assert_eq!(call.name, "f");
+}

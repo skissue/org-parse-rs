@@ -7,6 +7,7 @@ mod elements;
 mod footnote;
 mod inline;
 mod outline;
+mod syntax;
 mod time;
 
 pub use ast::*;

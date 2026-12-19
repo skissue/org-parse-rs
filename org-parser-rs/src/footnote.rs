@@ -1,16 +1,19 @@
-use crate::{Context, ElementKind, ObjectKind, Parser, elements::Position, inline::square_group};
+use crate::{
+    Context, ElementKind, ObjectKind, Parser, elements::Position, first_line, inline::square_group,
+    syntax::is_word,
+};
 
-fn label(rest: &str) -> (&str, &str) {
-    let tail = rest.trim_start_matches(|c: char| c.is_alphanumeric() || matches!(c, '-' | '_'));
-    (&rest[..rest.len() - tail.len()], tail)
-}
-
-fn marker(line: &str) -> Option<(&str, &str)> {
-    let (prefix, rest) = line.split_at_checked(4)?;
+fn label(text: &str) -> Option<(&str, &str)> {
+    let (prefix, rest) = text.split_at_checked(4)?;
     if !prefix.eq_ignore_ascii_case("[fn:") {
         return None;
     }
-    let (label, tail) = label(rest);
+    let tail = rest.trim_start_matches(|c| is_word(c) || matches!(c, '-' | '_'));
+    Some((&rest[..rest.len() - tail.len()], tail))
+}
+
+fn marker(line: &str) -> Option<(&str, &str)> {
+    let (label, tail) = label(line)?;
     if label.is_empty() {
         return None;
     }
@@ -30,7 +33,7 @@ impl<'s> Parser<'s, '_> {
         let (label, tail) = marker(line)?;
         let start = line.len() - tail.len();
         let mut end = line.len();
-        let mut cursor = end;
+        let mut previous_blank = false;
         let mut before_keywords = None;
         for next in text[end..].split_inclusive('\n') {
             if marker(next).is_some() {
@@ -45,15 +48,17 @@ impl<'s> Parser<'s, '_> {
             } else {
                 before_keywords = None;
             }
-            if next.trim_matches([' ', '\t', '\n']).is_empty() {
-                if end != cursor {
-                    break;
-                }
-            } else {
-                end = cursor + next.len();
+            let blank = next.trim_start_matches([' ', '\t']) == "\n";
+            if blank && previous_blank {
+                break;
             }
-            cursor += next.len();
+            previous_blank = blank;
+            end += next.len();
         }
+        // Interior CRLF lines don't separate definitions, but trailing ones
+        // count as post-blank. Keep the final line ending with the body.
+        let last = text[..end].trim_end_matches([' ', '\t', '\r', '\n']).len();
+        let end = last + first_line(&text[last..end]).len();
         let mut body = self.body_at(&text[start..end], Position::MidLine);
         if body.span.is_none() {
             body.pre_blank = 0;
@@ -62,7 +67,7 @@ impl<'s> Parser<'s, '_> {
     }
 
     pub(super) fn footnote_reference(&self, text: &'s str) -> Option<(ObjectKind<'s>, usize)> {
-        let (label, tail) = label(&text[4..]);
+        let (label, tail) = label(text)?;
         let label = (!label.is_empty()).then_some(label);
         let (definition, len) = if tail.starts_with(':') {
             let group = square_group(text)?;

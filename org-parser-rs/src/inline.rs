@@ -1,4 +1,4 @@
-use crate::{Object, ObjectKind as Kind, Parser};
+use crate::{Object, ObjectKind as Kind, Parser, syntax::is_word};
 
 mod citation;
 mod tex;
@@ -85,9 +85,7 @@ impl<'s> Parser<'s, '_> {
             '\\' => tex::backslash(rest, self.config),
             '$' => tex::dollar(rest, prev),
             _ if context == Context::RadioTarget => None,
-            'c' | 's'
-                if context != Context::TableCell && prev.is_none_or(|c| !c.is_alphanumeric()) =>
-            {
+            'c' | 's' if context != Context::TableCell && !prev.is_some_and(is_word) => {
                 crate::babel::inline(rest)
             }
             '<' if rest.starts_with("<<") => {
@@ -100,11 +98,11 @@ impl<'s> Parser<'s, '_> {
                     Some((Kind::Target(value), value.len() + 4))
                 }
             }
-            '[' if context != Context::CitationAffix && rest.starts_with("[cite") => {
+            '[' if context != Context::CitationAffix && rest.starts_with("[c") => {
                 self.citation(rest)
             }
             '[' if !matches!(context, Context::Keyword | Context::CitationAffix)
-                && rest.starts_with("[fn:") =>
+                && rest.starts_with("[f") =>
             {
                 self.footnote_reference(rest)
             }
