@@ -21,7 +21,6 @@ mod export_snippet {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn adjacent_snippets() {
         let doc = parse("@@test:A@@@@t:B@@");
         let [(first_backend, first_value), (second_backend, second_value)] =
@@ -33,7 +32,6 @@ mod export_snippet {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn consumes_trailing_space() {
         let doc = parse("begin@@test:A@@ end");
         let [(export_snippet, value)] = exactly(

@@ -1,4 +1,4 @@
-use crate::{Document, Heading, Headline, Parser, Section, Todo, skip_blank};
+use crate::{Context, Document, Heading, Headline, Parser, Section, Todo, skip_blank};
 use std::{iter::Peekable, num::NonZeroUsize};
 
 pub(super) fn todo_keywords(source: &str) -> Vec<Todo<'_>> {
@@ -54,7 +54,7 @@ fn level(line: &str) -> Option<NonZeroUsize> {
     NonZeroUsize::new(line.len() - rest.len())
 }
 
-impl<'s> Parser<'s> {
+impl<'s> Parser<'s, '_> {
     pub(super) fn document(&self) -> Document<'s> {
         let mut outline = self
             .source
@@ -147,7 +147,7 @@ impl<'s> Parser<'s> {
         let title = if rest.is_empty() && todo.is_some() {
             Vec::new()
         } else {
-            self.objects(rest)
+            self.objects(rest, Context::Title)
         };
         Heading {
             level,

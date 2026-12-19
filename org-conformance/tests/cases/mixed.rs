@@ -5,7 +5,6 @@ mod copy {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn bold_contents_and_parent() {
         let doc = parse("*bold*");
         let [(contents, bold, parent)] = exactly(
@@ -59,7 +58,6 @@ mod secondary_p {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn bold_in_title() {
         let doc = parse("* Headline *object*");
         let [parent] = exactly(
@@ -71,7 +69,6 @@ mod secondary_p {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn bold_in_paragraph() {
         let doc = parse("Paragraph *object*");
         let [parent] = exactly(
@@ -104,7 +101,6 @@ mod map {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn title_before_body() {
         let doc = parse("* Some \\alpha headline\n\\beta entity.");
         let [(first_name, first_parent), (second_name, second_parent)] = exactly(
@@ -158,7 +154,6 @@ mod ast_map {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn sibling_headlines() {
         let doc = parse("* H1\n* H2");
         let [first, second] = exactly(headlines(&doc));
@@ -188,7 +183,6 @@ mod at_point {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn blank_between_headlines() {
         let doc = parse("* H1\n  \n* H2\n");
         let [first, second] = exactly(headlines(&doc));
@@ -295,7 +289,6 @@ mod at_point {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn final_newline() {
         let doc = parse("* H\n");
         let [headline] = exactly(headlines(&doc));
@@ -321,7 +314,6 @@ mod context {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn underline_in_bold() {
         let doc = parse("Some *text with _underline_ text*");
         let [parent] = exactly(
@@ -337,7 +329,6 @@ mod context {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn underline_in_title() {
         let doc = parse("* Headline _with_ underlining");
         let [parent] = exactly(
@@ -424,7 +415,6 @@ mod context {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn bold_at_eof() {
         let doc = parse("*bold*");
         let [bold] = exactly(objects!(&doc, O::Bold(_)));
@@ -432,7 +422,6 @@ mod context {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn bold_in_paragraph() {
         let doc = parse("Some *bold* text");
         let [parent] = exactly(
@@ -458,7 +447,6 @@ mod context {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn bold_in_title() {
         let doc = parse("* *bold*");
         let [parent] = exactly(
@@ -509,7 +497,6 @@ mod context {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn blank_splits_export_snippet() {
         let doc = parse("@@latex:\n\nparagraph\n\n@@");
         assert!(objects!(&doc, O::ExportSnippet { .. }).is_empty());

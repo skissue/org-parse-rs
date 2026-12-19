@@ -86,133 +86,114 @@ mod latex_fragment_parser {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn inline_math() {
         let doc = parse("$a$");
         assert_eq!(objects!(&doc, O::LatexFragment(_)).len(), 1);
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn rejects_adjacent_letter() {
         let doc = parse("$a$a");
         assert!(objects!(&doc, O::LatexFragment(_)).is_empty());
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn before_exclamation() {
         let doc = parse("$a$!");
         assert_eq!(objects!(&doc, O::LatexFragment(_)).len(), 1);
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn before_comma() {
         let doc = parse("$a$,");
         assert_eq!(objects!(&doc, O::LatexFragment(_)).len(), 1);
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn before_double_quote() {
         let doc = parse("$a$\"");
         assert_eq!(objects!(&doc, O::LatexFragment(_)).len(), 1);
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn before_close_paren() {
         let doc = parse("$a$)");
         assert_eq!(objects!(&doc, O::LatexFragment(_)).len(), 1);
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn before_space() {
         let doc = parse("$a$ ");
         assert_eq!(objects!(&doc, O::LatexFragment(_)).len(), 1);
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn before_apostrophe() {
         let doc = parse("$a$'");
         assert_eq!(objects!(&doc, O::LatexFragment(_)).len(), 1);
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn rejects_leading_period() {
         let doc = parse("$.a$");
         assert!(objects!(&doc, O::LatexFragment(_)).is_empty());
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn rejects_leading_comma() {
         let doc = parse("$,a$");
         assert!(objects!(&doc, O::LatexFragment(_)).is_empty());
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn rejects_leading_semicolon() {
         let doc = parse("$;a$");
         assert!(objects!(&doc, O::LatexFragment(_)).is_empty());
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn rejects_leading_space() {
         let doc = parse("$ a$");
         assert!(objects!(&doc, O::LatexFragment(_)).is_empty());
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn rejects_trailing_period() {
         let doc = parse("$a.$");
         assert!(objects!(&doc, O::LatexFragment(_)).is_empty());
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn rejects_trailing_comma() {
         let doc = parse("$a,$");
         assert!(objects!(&doc, O::LatexFragment(_)).is_empty());
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn rejects_trailing_space() {
         let doc = parse("$a $");
         assert!(objects!(&doc, O::LatexFragment(_)).is_empty());
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn double_dollar() {
         let doc = parse("$$a$$");
         assert_eq!(objects!(&doc, O::LatexFragment(_)).len(), 1);
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn escaped_parens() {
         let doc = parse(r"\(a\)");
         assert_eq!(objects!(&doc, O::LatexFragment(_)).len(), 1);
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn escaped_brackets() {
         let doc = parse(r"\[a\]");
         assert_eq!(objects!(&doc, O::LatexFragment(_)).len(), 1);
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn in_list_item() {
         let doc = parse("- $x$");
         assert_eq!(objects!(&doc, O::LatexFragment(_)).len(), 1);

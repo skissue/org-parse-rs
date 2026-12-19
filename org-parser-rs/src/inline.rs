@@ -1,0 +1,233 @@
+use crate::{Object, ObjectKind as Kind, Parser};
+
+mod tex;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Context {
+    Standard,
+    Title,
+}
+
+/// A successful match gives the object and its byte length before post-blank.
+type Match<'s> = Option<(Kind<'s>, usize)>;
+
+impl<'s> Parser<'s, '_> {
+    pub(crate) fn objects(&self, text: &'s str, context: Context) -> Vec<Object<'s>> {
+        let mut objects = Vec::new();
+        let mut start = 0;
+        for (i, ch) in text.char_indices() {
+            if i < start {
+                continue;
+            }
+            let rest = &text[i..];
+            let prev = text[..i].chars().next_back();
+            let Some((kind, len)) = self.object_at(rest, prev, ch, context) else {
+                continue;
+            };
+            if i > start {
+                objects.push(self.plain_text(&text[start..i]));
+            }
+            let tail = &rest[len..];
+            let post_blank = if matches!(kind, Kind::LineBreak) {
+                0
+            } else {
+                tail.len() - tail.trim_start_matches([' ', '\t']).len()
+            };
+            start = i + len + post_blank;
+            objects.push(Object {
+                span: self.span(&text[i..start]),
+                post_blank,
+                kind,
+            });
+        }
+        if start < text.len() || objects.is_empty() {
+            objects.push(self.plain_text(&text[start..]));
+        }
+        objects
+    }
+
+    fn plain_text(&self, text: &'s str) -> Object<'s> {
+        Object {
+            span: self.span(text),
+            post_blank: 0,
+            kind: Kind::Text(text),
+        }
+    }
+
+    fn object_at(
+        &self,
+        rest: &'s str,
+        prev: Option<char>,
+        ch: char,
+        context: Context,
+    ) -> Match<'s> {
+        match ch {
+            '*' | '/' | '+' | '~' | '=' => self.emphasis(rest, prev, ch),
+            '_' => self
+                .emphasis(rest, prev, ch)
+                .or_else(|| self.script(rest, prev)),
+            '^' => self.script(rest, prev),
+            '\\' if rest.starts_with("\\\\")
+                && context == Context::Standard
+                && prev != Some('\\') =>
+            {
+                let line = rest.split_inclusive('\n').next()?;
+                line[2..]
+                    .trim_matches([' ', '\t', '\n'])
+                    .is_empty()
+                    .then_some((Kind::LineBreak, line.len()))
+            }
+            '\\' => tex::backslash(rest, self.config),
+            '$' => tex::dollar(rest, prev),
+            '[' => statistics_cookie(rest),
+            '{' => macro_call(rest),
+            '@' => export_snippet(rest),
+            _ => None,
+        }
+    }
+
+    fn emphasis(&self, text: &'s str, prev: Option<char>, marker: char) -> Match<'s> {
+        if prev.is_some_and(|c| !c.is_whitespace() && !"-('\"{".contains(c))
+            || text[1..].starts_with(char::is_whitespace)
+        {
+            return None;
+        }
+        let inner = &text[1..];
+        let end = inner.match_indices(marker).find_map(|(i, _)| {
+            let before = &inner[..i];
+            let after = &inner[i + 1..];
+            let boundary = after.is_empty()
+                || after.starts_with(|c: char| c.is_whitespace() || "-.,;:!?'\")}\\[".contains(c));
+            (boundary && !before.is_empty() && !before.ends_with(char::is_whitespace)).then_some(i)
+        })?;
+        let value = &inner[..end];
+        let contents = || self.objects(value, Context::Standard);
+        let kind = match marker {
+            '*' => Kind::Bold(contents()),
+            '/' => Kind::Italic(contents()),
+            '+' => Kind::StrikeThrough(contents()),
+            '_' => Kind::Underline(contents()),
+            '=' => Kind::Verbatim(value),
+            '~' => Kind::Code(value),
+            _ => unreachable!(),
+        };
+        Some((kind, end + 2))
+    }
+
+    fn script(&self, text: &'s str, prev: Option<char>) -> Match<'s> {
+        if prev?.is_whitespace() {
+            return None;
+        }
+        let rest = &text[1..];
+        let (body, len) = match rest.as_bytes().first()? {
+            b'{' => {
+                let group = balanced(rest, '{', '}')?;
+                (&group[1..group.len() - 1], group.len())
+            }
+            b'(' => {
+                let group = balanced(rest, '(', ')')?;
+                (group, group.len())
+            }
+            b'*' => (&rest[..1], 1),
+            _ => {
+                let unsigned = rest.strip_prefix(['+', '-']).unwrap_or(rest);
+                let tail = unsigned
+                    .trim_start_matches(|c: char| c.is_alphanumeric() || ".,\\".contains(c));
+                let body = rest[..rest.len() - tail.len()].trim_end_matches(['.', ',', '\\']);
+                if !body.ends_with(char::is_alphanumeric) {
+                    return None;
+                }
+                (body, body.len())
+            }
+        };
+        let children = self.objects(body, Context::Standard);
+        let kind = if text.starts_with('_') {
+            Kind::Subscript(children)
+        } else {
+            Kind::Superscript(children)
+        };
+        Some((kind, 1 + len))
+    }
+}
+
+/// Take one balanced group including its delimiters. Escaped delimiters are literal.
+pub(crate) fn balanced(text: &str, open: char, close: char) -> Option<&str> {
+    let rest = text.strip_prefix(open)?;
+    let mut depth = 1;
+    let mut chars = rest.char_indices();
+    while let Some((i, ch)) = chars.next() {
+        if ch == '\\' {
+            chars.next();
+        } else if ch == open {
+            depth += 1;
+        } else if ch == close {
+            depth -= 1;
+            if depth == 0 {
+                return Some(&text[..open.len_utf8() + i + close.len_utf8()]);
+            }
+        }
+    }
+    None
+}
+
+fn statistics_cookie(text: &str) -> Match<'_> {
+    let end = text.find(']')?;
+    let body = &text[1..end];
+    let digits = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
+    let percent = body.strip_suffix('%').is_some_and(digits);
+    let fraction = body
+        .split_once('/')
+        .is_some_and(|(a, b)| digits(a) && digits(b));
+    (percent || fraction).then_some((Kind::StatisticsCookie(&text[..=end]), end + 1))
+}
+
+fn export_snippet(text: &str) -> Match<'_> {
+    let (backend, body) = text.strip_prefix("@@")?.split_once(':')?;
+    if backend.is_empty() || !backend.chars().all(|c| c.is_alphanumeric() || c == '-') {
+        return None;
+    }
+    let (value, tail) = body.split_once("@@")?;
+    Some((
+        Kind::ExportSnippet { backend, value },
+        text.len() - tail.len(),
+    ))
+}
+
+fn macro_call(text: &str) -> Match<'_> {
+    let rest = text.strip_prefix("{{{")?;
+    let name_end = rest.find(['(', '}'])?;
+    let (name, rest) = rest.split_at(name_end);
+    if !name.starts_with(char::is_alphabetic)
+        || !name
+            .chars()
+            .all(|c| c.is_alphanumeric() || "-_".contains(c))
+    {
+        return None;
+    }
+    let (args, tail) = if let Some(args) = rest.strip_prefix('(') {
+        let (args, tail) = args.split_once(")}}}")?;
+        (macro_arguments(args), tail)
+    } else {
+        (vec![], rest.strip_prefix("}}}")?)
+    };
+    Some((Kind::Macro { name, args }, text.len() - tail.len()))
+}
+
+fn macro_arguments(mut rest: &str) -> Vec<String> {
+    let mut args = Vec::new();
+    let mut arg = String::new();
+    while let Some((part, tail)) = rest.split_once(',') {
+        let literal = part.trim_end_matches('\\');
+        let slashes = part.len() - literal.len();
+        arg.push_str(&part[..literal.len() + slashes / 2]);
+        if slashes % 2 == 1 {
+            arg.push(',');
+        } else {
+            args.push(std::mem::take(&mut arg));
+        }
+        rest = tail;
+    }
+    arg.push_str(rest);
+    args.push(arg);
+    args
+}

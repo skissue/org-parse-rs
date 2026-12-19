@@ -24,8 +24,17 @@ pub enum Setup {
 }
 
 #[track_caller]
-pub fn parse_with(input: &str, _setup: Setup) -> Document<'_> {
-    parse(input)
+pub fn parse_with(input: &str, setup: Setup) -> Document<'_> {
+    let mut config = Config::default();
+    match setup {
+        Setup::UserEntity => config.entities.push("test".into()),
+        Setup::CaptionEntity => {
+            config.builtin_entities = false;
+            config.entities.push("foo".into());
+        }
+        _ => {}
+    }
+    config.parse(input)
 }
 
 pub fn sections<'a>(doc: &'a Document<'_>) -> Vec<&'a Section<'a>> {

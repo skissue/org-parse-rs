@@ -2,37 +2,55 @@
 //! Spans are half-open UTF-8 byte ranges into [`Document::source`].
 
 mod ast;
+mod inline;
 mod outline;
 mod time;
 
 pub use ast::*;
+use inline::Context;
 use std::ops::Range;
 pub use time::*;
 
 pub fn parse(source: &str) -> Document<'_> {
-    Parser {
-        source,
-        todos: outline::todo_keywords(source),
-    }
-    .document()
+    Config::default().parse(source)
 }
 
-struct Parser<'s> {
+/// Buffer settings that aren't specified in the document itself.
+#[derive(Debug)]
+pub struct Config {
+    pub entities: Vec<String>,
+    pub builtin_entities: bool,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            entities: Vec::new(),
+            builtin_entities: true,
+        }
+    }
+}
+
+impl Config {
+    pub fn parse<'s>(&self, source: &'s str) -> Document<'s> {
+        Parser {
+            source,
+            config: self,
+            todos: outline::todo_keywords(source),
+        }
+        .document()
+    }
+}
+
+struct Parser<'s, 'config> {
     source: &'s str,
+    config: &'config Config,
     todos: Vec<Todo<'s>>,
 }
 
-impl<'s> Parser<'s> {
+impl<'s> Parser<'s, '_> {
     fn span(&self, part: &str) -> Range<usize> {
         self.source.substr_range(part).expect("source slice").into()
-    }
-
-    fn objects(&self, text: &'s str) -> Vec<Object<'s>> {
-        vec![Object {
-            span: self.span(text),
-            post_blank: 0,
-            kind: ObjectKind::Text(text),
-        }]
     }
 
     fn elements(&self, text: &'s str) -> Vec<Element<'s>> {
@@ -52,7 +70,7 @@ impl<'s> Parser<'s> {
                     .split_inclusive('\n')
                     .count(),
                 affiliated: Vec::new(),
-                kind: ElementKind::Paragraph(self.objects(paragraph)),
+                kind: ElementKind::Paragraph(self.objects(paragraph, Context::Standard)),
             });
             rest = after;
         }

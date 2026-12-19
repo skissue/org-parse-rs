@@ -505,7 +505,6 @@ mod parent_property {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn italic_in_subscript() {
         let doc = parse("a_{/b/}");
         let [parent] = exactly(
@@ -523,7 +522,6 @@ mod parent_property {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn title_object_is_not_a_body_child() {
         let doc = parse("* /italic/");
         let [headline] = exactly(headlines(&doc));
@@ -536,7 +534,6 @@ mod parent_property {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn utf8_byte_offsets() {
         let doc = parse("* /é/\nBody\n");
         let [headline] = exactly(headlines(&doc));
