@@ -6,6 +6,7 @@ mod tex;
 pub(crate) enum Context {
     Standard,
     Title,
+    TableCell,
 }
 
 /// A successful match gives the object and its byte length before post-blank.
@@ -62,7 +63,11 @@ impl<'s> Parser<'s, '_> {
         context: Context,
     ) -> Match<'s> {
         match ch {
-            'c' | 's' if prev.is_none_or(|c| !c.is_alphanumeric()) => crate::babel::inline(rest),
+            'c' | 's'
+                if context != Context::TableCell && prev.is_none_or(|c| !c.is_alphanumeric()) =>
+            {
+                crate::babel::inline(rest)
+            }
             '*' | '/' | '+' | '~' | '=' => self.emphasis(rest, prev, ch),
             '_' => self
                 .emphasis(rest, prev, ch)
@@ -86,7 +91,7 @@ impl<'s> Parser<'s, '_> {
                     (Kind::Timestamp(Box::new(ts)), len)
                 })
                 .or_else(|| {
-                    if ch == '[' {
+                    if ch == '[' && context != Context::TableCell {
                         statistics_cookie(rest)
                     } else {
                         None

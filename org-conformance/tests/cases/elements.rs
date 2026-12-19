@@ -90,7 +90,6 @@ mod paragraph_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn name_belongs_to_table() {
         let doc = parse("Paragraph\n#+NAME: test\n| table |");
         let [paragraph] = exactly(elements!(&doc, E::Paragraph(_)));
@@ -102,7 +101,6 @@ mod paragraph_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn caption_belongs_to_table() {
         let doc = parse("Paragraph\n#+CAPTION[with short caption]: test\n| table |");
         let [paragraph] = exactly(elements!(&doc, E::Paragraph(_)));

@@ -168,14 +168,12 @@ mod table_parser {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn single_cell() {
         let doc = parse("| a |");
         assert_eq!(elements!(&doc, E::Table { .. }).len(), 1);
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn lowercase_formula() {
         let doc = parse("| a |\n#+tblfm: test");
         let [formulas] = exactly(elements!(&doc, E::Table { formulas, .. } => formulas.as_slice()));
@@ -183,7 +181,6 @@ mod table_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn formulas_in_reverse_order() {
         let doc = parse("| a |\n#+TBLFM: test1\n#+TBLFM: test2");
         let [formulas] = exactly(elements!(&doc, E::Table { formulas, .. } => formulas.as_slice()));
@@ -191,7 +188,6 @@ mod table_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn trailing_blank() {
         let doc = parse("| a |\n ");
         let [table] = exactly(elements!(&doc, E::Table { .. }));
@@ -204,14 +200,12 @@ mod table_cell_parser {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn closed() {
         let doc = parse("| a |");
         assert_eq!(nodes!(&doc, Node::Cell).len(), 1);
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn open_at_end_of_line() {
         let doc = parse("| a ");
         assert_eq!(nodes!(&doc, Node::Cell).len(), 1);
@@ -223,7 +217,6 @@ mod table_row_parser {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn standard_then_rule() {
         let doc = parse("| a |\n|---|");
         let [first, second] = exactly(nodes!(&doc, Node::Row));

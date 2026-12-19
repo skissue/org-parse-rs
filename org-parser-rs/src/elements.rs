@@ -4,6 +4,7 @@ use crate::{
 
 mod blocks;
 mod keywords;
+mod tables;
 
 pub(crate) use keywords::keyword;
 
@@ -97,6 +98,11 @@ impl<'s> Parser<'s, '_> {
         }
         if trimmed.starts_with("-----") && trimmed.bytes().all(|b| b == b'-') {
             return Some((Kind::HorizontalRule, line.len()));
+        }
+        if trimmed.starts_with(['|', '+'])
+            && let Some(table) = self.table(text, trimmed)
+        {
+            return Some(table);
         }
         if trimmed.starts_with('\\') {
             return blocks::latex_environment(text, trimmed);

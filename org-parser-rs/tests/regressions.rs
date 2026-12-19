@@ -257,3 +257,32 @@ fn ordinary_dates_and_diary_expressions_search_different_time_positions() {
     assert_eq!(diary.time.unwrap().hour, 8);
     assert_eq!(end_time(diary).unwrap().hour, 10);
 }
+
+#[test]
+fn table_el_keeps_literal_rows_between_complete_rules() {
+    let doc = parse("+---+---+\n| *x* | y |\n+---+---+\nAfter");
+    let [table] = exactly(elements!(&doc, E::Table { .. }));
+    assert_eq!(table.span.start, 0);
+    assert!(matches!(
+        table.kind,
+        E::Table {
+            contents: Table::TableEl("+---+---+\n| *x* | y |\n+---+---+\n"),
+            ..
+        }
+    ));
+    assert!(nodes!(&doc, Node::Row).is_empty());
+    assert!(objects!(&doc, O::Bold(_)).is_empty());
+}
+
+#[test]
+fn cell_restrictions_and_formula_separator() {
+    let doc = parse("| [12%] | src_c{v} | *b* |\n#+tblfm:no-space\n");
+    let [_, _, third] = exactly(nodes!(&doc, Node::Cell));
+    assert!(objects!(&doc, O::StatisticsCookie(_)).is_empty());
+    assert!(objects!(&doc, O::InlineSrcBlock { .. }).is_empty());
+    assert_objects!(third.contents, [O::Bold(_)]);
+    let [formulas] = exactly(elements!(&doc, E::Table { formulas, .. } => formulas));
+    assert!(formulas.is_empty());
+    let [key] = exactly(elements!(&doc, E::Keyword { key, .. } => key));
+    assert_eq!(key, "TBLFM");
+}

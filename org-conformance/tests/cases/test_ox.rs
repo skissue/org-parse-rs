@@ -371,7 +371,6 @@ mod table_row_group {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn header_rule() {
         let doc = parse("\n| a | b |\n|---+---|\n| 1 | 2 |");
         let [first, second, third] = exactly(nodes!(&doc, Node::Row));
@@ -381,7 +380,6 @@ mod table_row_group {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn alignment_row() {
         let doc = parse("\n| / | < | > |\n|---|---+---|\n|   | 1 | 2 |");
         let [first, second, third] = exactly(nodes!(&doc, Node::Row));
@@ -391,7 +389,6 @@ mod table_row_group {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn consecutive_rules() {
         let doc = parse("\n| a | b |\n|---+---|\n|---+---|\n| 1 | 2 |");
         let [first, second, third, fourth] = exactly(nodes!(&doc, Node::Row));
@@ -407,7 +404,6 @@ mod get_table_cell_at {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn alignment_and_empty_cells() {
         let doc = parse("\n| / | <> |\n|   | a  |\n|---+----|\n|   | b  |");
         let [first, second, third, fourth, fifth, sixth] = exactly(nodes!(&doc, Node::Cell));
@@ -420,7 +416,6 @@ mod get_table_cell_at {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn single_cell() {
         let doc = parse("| a |");
         let [table_cell] = exactly(nodes!(&doc, Node::Cell));
@@ -428,7 +423,6 @@ mod get_table_cell_at {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn slash_cell() {
         let doc = parse("| / |");
         let [table_cell] = exactly(nodes!(&doc, Node::Cell));

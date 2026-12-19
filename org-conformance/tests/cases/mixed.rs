@@ -187,7 +187,6 @@ mod at_point {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn table_row() {
         let doc = parse("| a | b |");
         let [(contents, table)] = exactly(
@@ -339,7 +338,6 @@ mod context {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn macro_in_cell() {
         let doc = parse("| a | {{{macro}}} |");
         let [parent] = exactly(
@@ -349,7 +347,6 @@ mod context {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn macro_after_cell_text() {
         let doc = parse("| a | b {{{macro}}} |");
         let [_, second] = exactly(nodes!(&doc, Node::Cell));
@@ -377,7 +374,6 @@ mod context {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn rule_row_has_no_cells() {
         let doc = parse("| a | b |\n|---|---|\n| c | d |");
         let [_, second, _] = exactly(nodes!(&doc, Node::Row));
@@ -386,7 +382,6 @@ mod context {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn macro_in_table_caption() {
         let doc = parse("#+CAPTION: {{{macro}}}\n| a | b |");
         let [table] = exactly(elements!(&doc, E::Table { .. }));
@@ -446,7 +441,6 @@ mod context {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn open_table_cell() {
         let doc = parse("|a|b|c");
         let [_, _, third] = exactly(nodes!(&doc, Node::Cell));
