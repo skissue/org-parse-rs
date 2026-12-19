@@ -167,54 +167,58 @@ fn file_path(path: &str) -> &str {
     }
 }
 
-fn link<'s>(raw: Cow<'s, str>, format: LinkFormat, contents: Vec<Object<'s>>) -> Link<'s> {
-    // Keep subfields borrowed unless the address itself was rewritten.
-    let part = |s: &str| match &raw {
-        Cow::Borrowed(input) => Cow::Borrowed(&input[input.substr_range(s).unwrap()]),
-        Cow::Owned(_) => Cow::Owned(s.to_owned()),
-    };
-    let explicit = protocol(&raw);
-    let (mut kind, mut path) = if let Some((name, path)) = explicit {
-        (part(name), path)
-    } else if raw.starts_with('/')
-        || raw.starts_with("./")
-        || raw.starts_with("../")
-        || raw.starts_with("~/")
-        || raw == "~"
-    {
-        (Cow::Borrowed("file"), raw.as_ref())
-    } else if raw.starts_with('(') && raw.ends_with(')') {
-        (Cow::Borrowed("coderef"), &raw[1..raw.len() - 1])
-    } else if let Some(id) = raw.strip_prefix('#') {
-        (Cow::Borrowed("custom-id"), id)
-    } else {
-        (Cow::Borrowed("fuzzy"), raw.as_ref())
-    };
-    let mut application = None;
-    let mut search_option = None;
-    if kind
-        .get(..4)
-        .is_some_and(|s| s.eq_ignore_ascii_case("file"))
-    {
-        application = explicit
-            .and_then(|(name, _)| name.split_once('+'))
-            .map(|(_, app)| part(app));
-        kind = Cow::Borrowed("file");
-        if let Some((filename, option)) = path.split_once("::") {
-            path = filename;
-            search_option = Some(part(option));
+impl<'s> Parser<'s, '_> {
+    fn link(&self, raw: Cow<'s, str>, format: LinkFormat, contents: Vec<Object<'s>>) -> Link<'s> {
+        // Keep subfields borrowed unless the address itself was rewritten.
+        let part = |s: &str| match &raw {
+            Cow::Borrowed(input) => Cow::Borrowed(&input[input.substr_range(s).unwrap()]),
+            Cow::Owned(_) => Cow::Owned(s.to_owned()),
+        };
+        let explicit = protocol(&raw);
+        let (mut kind, mut path) = if let Some((name, path)) = explicit {
+            (part(name), path)
+        } else if raw.starts_with('/')
+            || raw.starts_with("./")
+            || raw.starts_with("../")
+            || raw.strip_prefix('~').is_some_and(|path| {
+                let name = path.split('/').next().unwrap();
+                name.is_empty() || (self.config.home_user_exists)(name)
+            })
+        {
+            (Cow::Borrowed("file"), raw.as_ref())
+        } else if raw.starts_with('(') && raw.ends_with(')') {
+            (Cow::Borrowed("coderef"), &raw[1..raw.len() - 1])
+        } else if let Some(id) = raw.strip_prefix('#') {
+            (Cow::Borrowed("custom-id"), id)
+        } else {
+            (Cow::Borrowed("fuzzy"), raw.as_ref())
+        };
+        let mut application = None;
+        let mut search_option = None;
+        if kind
+            .get(..4)
+            .is_some_and(|s| s.eq_ignore_ascii_case("file"))
+        {
+            application = explicit
+                .and_then(|(name, _)| name.split_once('+'))
+                .map(|(_, app)| part(app));
+            kind = Cow::Borrowed("file");
+            if let Some((filename, option)) = path.split_once("::") {
+                path = filename;
+                search_option = Some(part(option));
+            }
+            path = file_path(path);
         }
-        path = file_path(path);
-    }
-    Link {
-        format,
-        kind,
-        explicit_type: explicit.is_some(),
-        path: part(path),
-        raw,
-        application,
-        search_option,
-        contents,
+        Link {
+            format,
+            kind,
+            explicit_type: explicit.is_some(),
+            path: part(path),
+            raw,
+            application,
+            search_option,
+            contents,
+        }
     }
 }
 
@@ -308,7 +312,7 @@ impl<'s> Parser<'s, '_> {
         if target.format == LinkFormat::Bracket
             && let Some(raw) = self.expand_link(&target.raw)
         {
-            *target = link(
+            *target = self.link(
                 raw.into(),
                 target.format,
                 std::mem::take(&mut target.contents),
@@ -362,7 +366,7 @@ impl<'s> Parser<'s, '_> {
         let (scheme, _) = protocol(opener)?;
         let start = scheme.len() + 1;
         let len = start + plain_path_len(&text[start..])?;
-        let link = link(text[..len].into(), LinkFormat::Plain, Vec::new());
+        let link = self.link(text[..len].into(), LinkFormat::Plain, Vec::new());
         Some((Kind::Link(Box::new(link)), len))
     }
 
@@ -378,7 +382,7 @@ impl<'s> Parser<'s, '_> {
         }
         let len = scheme.len() + path.len() + 3;
         let raw = &text[1..len - 1];
-        let mut link = link(join_lines(raw, ""), LinkFormat::Angle, Vec::new());
+        let mut link = self.link(join_lines(raw, ""), LinkFormat::Angle, Vec::new());
         link.raw = raw.into();
         Some((Kind::Link(Box::new(link)), len))
     }
@@ -387,7 +391,7 @@ impl<'s> Parser<'s, '_> {
         let (address, description) = bracket_parts(&text[2..])?;
         let len = address.len() + 4 + description.map_or(0, |s| s.len() + 2);
         let contents = description.map_or_else(Vec::new, |s| self.objects(s, Context::Link));
-        let link = link(decode(address), LinkFormat::Bracket, contents);
+        let link = self.link(decode(address), LinkFormat::Bracket, contents);
         Some((Kind::Link(Box::new(link)), len))
     }
 }

@@ -498,6 +498,47 @@ fn file_link_preserves_application_case_and_splits_at_first_search() {
     assert_eq!(unknown.path, "file+other:foo");
 }
 
+#[cfg(unix)]
+#[test]
+fn implicit_home_links_require_a_known_user_before_the_first_slash() {
+    let doc = parse(concat!(
+        "[[~root/doc::abc]] [[~root]] [[~root::abc]] ",
+        "[[~org-nonexistent-user/doc::abc]] [[~/doc::abc]] [[~]]",
+    ));
+    let [path, home, no_slash, unknown, current, short] =
+        exactly(objects!(&doc, O::Link(link) => link));
+    assert_eq!(path.kind, "file");
+    assert!(!path.explicit_type);
+    assert_eq!(path.path, "~root/doc");
+    assert_eq!(path.search_option.as_deref(), Some("abc"));
+    assert_eq!(home.kind, "file");
+    assert_eq!(home.path, "~root");
+    assert_eq!(no_slash.kind, "fuzzy");
+    assert_eq!(no_slash.path, "~root::abc");
+    assert_eq!(unknown.kind, "fuzzy");
+    assert_eq!(unknown.path, "~org-nonexistent-user/doc::abc");
+    assert_eq!(current.path, "~/doc");
+    assert_eq!(current.search_option.as_deref(), Some("abc"));
+    assert_eq!(short.kind, "file");
+}
+
+#[test]
+fn home_user_lookup_is_configurable_and_applies_after_abbreviation_expansion() {
+    let config = Config {
+        home_user_exists: |user| user == "project",
+        ..Config::default()
+    };
+    let doc =
+        config.parse("#+LINK: f ~project/%s\n[[f:doc::one]] [[~root/doc]] [[file:~root/doc]]");
+    let [expanded, unknown, explicit] = exactly(objects!(&doc, O::Link(link) => link));
+    assert_eq!(expanded.kind, "file");
+    assert_eq!(expanded.path, "~project/doc");
+    assert_eq!(expanded.search_option.as_deref(), Some("one"));
+    assert_eq!(unknown.kind, "fuzzy");
+    assert_eq!(explicit.kind, "file");
+    assert!(explicit.explicit_type);
+}
+
 #[test]
 fn bracket_link_distinguishes_escaped_delimiters_and_literal_slashes() {
     let doc = parse(concat!(
