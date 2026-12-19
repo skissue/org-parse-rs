@@ -4,5 +4,5 @@ version = "0.1.0"
 edition = "2024"
 license = "MIT"
 
-[target.'cfg(unix)'.dependencies]
+[target.'cfg(any(target_os = "linux", target_os = "android", target_os = "macos", target_os = "freebsd", target_os = "dragonfly", target_os = "openbsd", target_os = "netbsd", target_os = "redox", target_os = "solaris", target_os = "illumos", target_os = "haiku", target_os = "hurd"))'.dependencies]
 uzers = { version = "0.12.2", default-features = false }

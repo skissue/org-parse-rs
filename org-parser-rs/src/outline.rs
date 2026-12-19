@@ -283,7 +283,10 @@ impl<'s> Parser<'s, '_> {
         };
         // Lookahead can parse a list before its preceding paragraph. Only
         // commit stateful link effects in Org's order on the finished tree.
-        if !self.abbreviations.is_empty() || self.config.link_translation.is_some() {
+        if !self.abbreviations.is_empty()
+            || self.config.link_translation.is_some()
+            || self.source.contains("[[~")
+        {
             let mut titles = VecDeque::new();
             if let Some(section) = &mut doc.preamble {
                 self.visit_elements(&mut section.elements, &mut Pass::Links(&mut titles));

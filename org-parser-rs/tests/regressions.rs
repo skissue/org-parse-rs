@@ -498,10 +498,13 @@ fn file_link_preserves_application_case_and_splits_at_first_search() {
     assert_eq!(unknown.path, "file+other:foo");
 }
 
-#[cfg(unix)]
 #[test]
 fn implicit_home_links_require_a_known_user_before_the_first_slash() {
-    let doc = parse(concat!(
+    let config = Config {
+        home_user_exists: |name| name == "root",
+        ..Config::default()
+    };
+    let doc = config.parse(concat!(
         "[[~root/doc::abc]] [[~root]] [[~root::abc]] ",
         "[[~org-nonexistent-user/doc::abc]] [[~/doc::abc]] [[~]]",
     ));
@@ -517,9 +520,38 @@ fn implicit_home_links_require_a_known_user_before_the_first_slash() {
     assert_eq!(no_slash.path, "~root::abc");
     assert_eq!(unknown.kind, "fuzzy");
     assert_eq!(unknown.path, "~org-nonexistent-user/doc::abc");
+    assert!(unknown.search_option.is_none());
     assert_eq!(current.path, "~/doc");
     assert_eq!(current.search_option.as_deref(), Some("abc"));
     assert_eq!(short.kind, "file");
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn default_home_lookup_recognizes_a_local_account() {
+    let Ok(passwd) = std::fs::read_to_string("/etc/passwd") else {
+        return;
+    };
+    let Some((name, _)) = passwd.lines().find_map(|line| line.split_once(':')) else {
+        return;
+    };
+    let source = format!("[[~{name}/doc]]");
+    let doc = parse(&source);
+    let [link] = exactly(objects!(&doc, O::Link(link) => link));
+    assert_eq!(link.kind, "file");
+    assert_eq!(link.path, format!("~{name}/doc"));
+}
+
+#[test]
+fn home_lookup_skips_addresses_replaced_by_an_abbreviation() {
+    let config = Config {
+        home_user_exists: |_| panic!("an HTTPS link needs no account lookup"),
+        ..Config::default()
+    };
+    let doc = config.parse("[[~root]]\n#+LINK: ~root https://docs.invalid/%s");
+    let [link] = exactly(objects!(&doc, O::Link(link) => link));
+    assert_eq!(link.kind, "https");
+    assert_eq!(link.path, "//docs.invalid/");
 }
 
 #[test]

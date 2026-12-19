@@ -31,8 +31,9 @@ pub struct Config {
     /// Defaults for bracket links, overridden by the document's `#+LINK` keywords.
     pub link_abbreviations: HashMap<String, String>,
     pub link_translation: Option<LinkTranslation>,
-    /// Recognize `~name` in bracket links. By default, consult the Unix
-    /// account database like Emacs. Set to `|_| false` to avoid OS lookups.
+    /// Recognize `~name` in bracket links. The default consults the account
+    /// database on supported Unix systems and returns false elsewhere.
+    /// Set to `|_| false` to avoid OS lookups.
     pub home_user_exists: fn(&str) -> bool,
 }
 
@@ -44,10 +45,15 @@ impl Default for Config {
             inline_task_min_level: 15,
             link_abbreviations: HashMap::new(),
             link_translation: None,
-            #[cfg(unix)]
-            home_user_exists: |name| uzers::get_user_by_name(name).is_some(),
-            #[cfg(not(unix))]
-            home_user_exists: |_| false,
+            home_user_exists: std::cfg_select! {
+                any(
+                    target_os = "linux", target_os = "android", target_os = "macos",
+                    target_os = "freebsd", target_os = "dragonfly", target_os = "openbsd",
+                    target_os = "netbsd", target_os = "redox", target_os = "solaris",
+                    target_os = "illumos", target_os = "haiku", target_os = "hurd",
+                ) => |name| uzers::get_user_by_name(name).is_some(),
+                _ => |_| false,
+            },
         }
     }
 }

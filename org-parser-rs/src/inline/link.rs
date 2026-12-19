@@ -173,8 +173,8 @@ fn file_path(path: &str) -> &str {
     }
 }
 
-impl<'s> Parser<'s, '_> {
-    fn link(&self, raw: Cow<'s, str>, format: LinkFormat, contents: Vec<Object<'s>>) -> Link<'s> {
+impl<'s> Link<'s> {
+    fn from_address(raw: Cow<'s, str>, format: LinkFormat, contents: Vec<Object<'s>>) -> Self {
         // Keep subfields borrowed unless the address itself was rewritten.
         let part = |s: &str| match &raw {
             Cow::Borrowed(input) => Cow::Borrowed(&input[input.substr_range(s).unwrap()]),
@@ -183,14 +183,7 @@ impl<'s> Parser<'s, '_> {
         let explicit = protocol(&raw);
         let (mut kind, mut path) = if let Some((name, path)) = explicit {
             (part(name), path)
-        } else if raw.starts_with('/')
-            || raw.starts_with("./")
-            || raw.starts_with("../")
-            || raw.strip_prefix('~').is_some_and(|path| {
-                let name = path.split('/').next().unwrap();
-                name.is_empty() || (self.config.home_user_exists)(name)
-            })
-        {
+        } else if raw.starts_with(['/', '~']) || raw.starts_with("./") || raw.starts_with("../") {
             (Cow::Borrowed("file"), raw.as_ref())
         } else if raw.starts_with('(') && raw.ends_with(')') {
             (Cow::Borrowed("coderef"), &raw[1..raw.len() - 1])
@@ -315,14 +308,24 @@ impl<'s> Parser<'s, '_> {
     }
 
     pub(crate) fn resolve_link(&mut self, target: &mut Link<'s>) {
-        if target.format == LinkFormat::Bracket
-            && let Some(raw) = self.expand_link(&target.raw)
-        {
-            *target = self.link(
-                raw.into(),
-                target.format,
-                std::mem::take(&mut target.contents),
-            );
+        if target.format == LinkFormat::Bracket {
+            if let Some(raw) = self.expand_link(&target.raw) {
+                *target = Link::from_address(
+                    raw.into(),
+                    target.format,
+                    std::mem::take(&mut target.contents),
+                );
+            }
+            // A leading ~ can itself be an abbreviation. Only consult the
+            // account database for the final address, before translation.
+            if let Some(home) = target.raw.strip_prefix('~') {
+                let name = home.split('/').next().unwrap();
+                if !name.is_empty() && !(self.config.home_user_exists)(name) {
+                    target.kind = "fuzzy".into();
+                    target.path = target.raw.clone();
+                    target.search_option = None;
+                }
+            }
         }
         if let Some(translate) = self.config.link_translation
             && let Some((kind, path)) = translate(&target.kind, &target.path)
@@ -372,7 +375,7 @@ impl<'s> Parser<'s, '_> {
         let (scheme, _) = protocol(opener)?;
         let start = scheme.len() + 1;
         let len = start + plain_path_len(&text[start..])?;
-        let link = self.link(text[..len].into(), LinkFormat::Plain, Vec::new());
+        let link = Link::from_address(text[..len].into(), LinkFormat::Plain, Vec::new());
         Some((Kind::Link(Box::new(link)), len))
     }
 
@@ -397,7 +400,7 @@ impl<'s> Parser<'s, '_> {
             }
         };
         let raw = &text[1..len - 1];
-        let mut link = self.link(join_lines(raw, ""), LinkFormat::Angle, Vec::new());
+        let mut link = Link::from_address(join_lines(raw, ""), LinkFormat::Angle, Vec::new());
         link.raw = raw.into();
         Some((Kind::Link(Box::new(link)), len))
     }
@@ -406,7 +409,7 @@ impl<'s> Parser<'s, '_> {
         let (address, description) = bracket_parts(&text[2..], scan)?;
         let len = address.len() + 4 + description.map_or(0, |s| s.len() + 2);
         let contents = description.map_or_else(Vec::new, |s| self.objects(s, Context::Link));
-        let link = self.link(decode(address), LinkFormat::Bracket, contents);
+        let link = Link::from_address(decode(address), LinkFormat::Bracket, contents);
         Some((Kind::Link(Box::new(link)), len))
     }
 }
