@@ -66,7 +66,6 @@ mod cache {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn multiline_item() {
         let doc = parse("- item\n\n  para1\n  para2");
         let [_, second_parent] = exactly(
@@ -76,7 +75,6 @@ mod cache {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn table_row_in_item() {
         let doc =
             parse("#+begin_center\nP0\n\n- item\n\n  P1\n  | a | b |\n  | c | d |\n#+end_center");
@@ -91,7 +89,6 @@ mod cache {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn table_in_item() {
         let doc = parse("#+begin_center\nP0\n\n- item\n\n  P1\n  | a | b |\n#+end_center");
         let [parent] = exactly(
@@ -101,7 +98,6 @@ mod cache {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn nested_list() {
         let doc = parse("- Top\n\n  Para\n  - item");
         let [first, _] = exactly(items(&doc));
@@ -301,7 +297,6 @@ mod cache_table {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn unindented_row_moves_to_center_block() {
         let doc =
             parse("#+begin_center\nP0\n\n- item\n\n  P1\n  | a | b |\n| c | d |\n#+end_center");
@@ -319,7 +314,6 @@ mod cache_table {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn unindented_row_moves_to_section() {
         let doc = parse("\n- item 1\n\n  | a | b |\n| c | d |\n#+end_center");
         let [first_parent, second_parent] = exactly(
@@ -330,7 +324,6 @@ mod cache_table {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn two_blanks_end_list_before_table() {
         let doc = parse("\n- item 1\n\n\n  | a | b |\n| c | d |\n#+end_center");
         let [(contents, parent)] = exactly(

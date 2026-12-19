@@ -5,14 +5,12 @@ mod item_parser {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn bullet() {
         let doc = parse("- item");
         assert_eq!(items(&doc).len(), 1);
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn explicit_counter() {
         let doc = parse("6. [@6] item");
         let [item] = exactly(items(&doc));
@@ -20,7 +18,6 @@ mod item_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn description_tag() {
         let doc = parse("- tag :: description");
         let [item] = exactly(items(&doc));
@@ -28,7 +25,6 @@ mod item_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn numbered_item_has_no_tag() {
         let doc = parse("1. tag :: description");
         let [item] = exactly(items(&doc));
@@ -36,7 +32,6 @@ mod item_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn nested_checkboxes() {
         let doc = parse("\n- [-] item 1\n  - [X] item 1.1\n  - [ ] item 1.2");
         let [first, second, third] = exactly(items(&doc));
@@ -46,7 +41,6 @@ mod item_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn second_dash_is_text() {
         let doc = parse("- - item");
         let [contents] = exactly(elements!(&doc, E::Paragraph(contents) => contents));
@@ -54,7 +48,6 @@ mod item_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn contains_source_block() {
         let doc = parse("- item\n  #+begin_src emacs-lisp\n(+ 1 1)\n  #+end_src");
         let [item] = exactly(items(&doc));
@@ -62,7 +55,6 @@ mod item_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn body_on_same_line() {
         let doc = parse("- A");
         let [item] = exactly(items(&doc));
@@ -70,7 +62,6 @@ mod item_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn body_on_next_line() {
         let doc = parse("-\n  A");
         let [item] = exactly(items(&doc));
@@ -78,7 +69,6 @@ mod item_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn blank_line_before_body() {
         let doc = parse("-\n\n  A");
         let [item] = exactly(items(&doc));
@@ -86,7 +76,6 @@ mod item_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn list_owns_trailing_blank() {
         let doc = parse("- A\n\n- B\n\nEnd list");
         let [_, second] = exactly(items(&doc));
@@ -94,7 +83,6 @@ mod item_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn nested_list_owns_trailing_blank() {
         let doc = parse("- A\n\n  - B\n\n  - C\n\n  End sub-list");
         let [_, _, third] = exactly(items(&doc));
@@ -102,7 +90,6 @@ mod item_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn uneven_indentation() {
         let doc = parse("1. foo\n   1. bar\n  2.  baz\n\n2. lorem\nipsum");
         let [_, _, third, _] = exactly(items(&doc));
@@ -115,14 +102,12 @@ mod plain_list_parser {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn single_item() {
         let doc = parse("- item");
         assert_eq!(elements!(&doc, E::PlainList { .. }).len(), 1);
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn trailing_blank() {
         let doc = parse("- A\n\n- B\n\nEnd list");
         let [plain_list] = exactly(elements!(&doc, E::PlainList { .. }));
@@ -130,7 +115,6 @@ mod plain_list_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn nested_trailing_blank() {
         let doc = parse("- A\n\n  - B\n\n  - C\n\n  End sub-list");
         let [_, second] = exactly(elements!(&doc, E::PlainList { .. }));
@@ -138,7 +122,6 @@ mod plain_list_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn nested_end_offsets() {
         let doc = parse("\n- outer\n  - inner\n\nOutside list");
         let [first, second] = exactly(elements!(&doc, E::PlainList { .. }));
@@ -147,7 +130,6 @@ mod plain_list_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn whitespace_only_tail() {
         let doc = parse("- list\n   \n   ");
         let [plain_list] = exactly(elements!(&doc, E::PlainList { .. }));
@@ -155,7 +137,6 @@ mod plain_list_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn ends_before_headline() {
         let doc = parse("- list\n* Headline\n");
         let [plain_list] = exactly(elements!(&doc, E::PlainList { .. }));

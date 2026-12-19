@@ -78,7 +78,6 @@ mod affiliated_keywords_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn keyword_stays_in_item() {
         let doc = parse("- item\n  #+name: name\nSome paragraph");
         let [parent] = exactly(
@@ -143,7 +142,6 @@ mod secondary_string_parsing {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn description_tag() {
         let doc = parse("* Headline\n- tag :: item");
         let [item] = exactly(items(&doc));

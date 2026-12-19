@@ -4,6 +4,7 @@ use crate::{
 
 mod blocks;
 mod keywords;
+mod lists;
 mod tables;
 
 pub(crate) use keywords::keyword;
@@ -13,6 +14,7 @@ pub(crate) enum Position {
     Preamble,
     Heading,
     AfterPlanning,
+    MidLine,
     Body,
 }
 
@@ -23,7 +25,11 @@ impl<'s> Parser<'s, '_> {
         let mut elements = Vec::new();
         let mut pending = None;
         while !text.is_empty() {
-            let (affiliated, body) = self.affiliated(text);
+            let (affiliated, body) = if position == Position::MidLine {
+                (Vec::new(), text)
+            } else {
+                self.affiliated(text)
+            };
             if !affiliated.is_empty() {
                 position = Position::Body;
             }
@@ -33,8 +39,10 @@ impl<'s> Parser<'s, '_> {
                 .unwrap_or_else(|| {
                     // Keep a successful lookahead: a nested element after a paragraph
                     // must be recognized under exactly the same bounds, only once.
-                    let mut len = first_line(body).len();
-                    while len < body.len() {
+                    let first = first_line(body);
+                    let mut len = first.len();
+                    let empty = first.trim_matches([' ', '\t', '\n']).is_empty();
+                    while !empty && len < body.len() {
                         let tail = &body[len..];
                         let line = first_line(tail);
                         if line.trim_matches([' ', '\t', '\n']).is_empty()
@@ -55,7 +63,11 @@ impl<'s> Parser<'s, '_> {
                 });
             let tail = &body[len..];
             let after = skip_blank(tail);
-            let blank_start = if matches!(kind, Kind::BabelCall { .. }) {
+            let blank_start = if matches!(kind, Kind::Paragraph(_))
+                && body[..len].trim_matches([' ', '\t', '\n']).is_empty()
+            {
+                0
+            } else if matches!(kind, Kind::BabelCall { .. }) {
                 first_line(body).len()
             } else {
                 len
@@ -80,6 +92,9 @@ impl<'s> Parser<'s, '_> {
     }
 
     fn element_at(&self, text: &'s str, position: Position) -> Match<'s> {
+        if position == Position::MidLine {
+            return None;
+        }
         let line = first_line(text);
         let trimmed = line.trim_matches([' ', '\t', '\n']);
         if let Some(level) = self.task_level(line) {
@@ -103,6 +118,9 @@ impl<'s> Parser<'s, '_> {
             && let Some(table) = self.table(text, trimmed)
         {
             return Some(table);
+        }
+        if let Some(bullet) = lists::bullet(line) {
+            return Some(self.plain_list(text, bullet));
         }
         if trimmed.starts_with('\\') {
             return blocks::latex_environment(text, trimmed);
@@ -155,15 +173,7 @@ impl<'s> Parser<'s, '_> {
     }
 
     fn drawer(&self, text: &'s str, opener: &'s str, position: Position) -> Match<'s> {
-        let name = opener.strip_prefix(':')?.strip_suffix(':')?;
-        if name.is_empty()
-            || !name
-                .chars()
-                .all(|c| c.is_alphanumeric() || "_-".contains(c))
-        {
-            return None;
-        }
-        let (contents, len) = delimited(text, |line| line.eq_ignore_ascii_case(":END:"))?;
+        let (name, contents, len) = drawer_bounds(text, opener)?;
         if position != Position::Body
             && name.eq_ignore_ascii_case("PROPERTIES")
             && let Some(properties) = contents
@@ -176,7 +186,7 @@ impl<'s> Parser<'s, '_> {
         Some((
             Kind::Drawer {
                 name,
-                body: self.body(contents),
+                body: self.body_at(contents, Position::Body),
             },
             len,
         ))
@@ -197,7 +207,11 @@ impl<'s> Parser<'s, '_> {
     }
 
     fn body(&self, text: &'s str) -> Body<'s> {
-        self.body_at(text, Position::Body)
+        Body {
+            span: (!text.is_empty()).then(|| self.span(text)),
+            pre_blank: 0,
+            elements: self.elements(text, Position::Body),
+        }
     }
 
     pub(super) fn body_at(&self, text: &'s str, position: Position) -> Body<'s> {
@@ -217,6 +231,19 @@ impl<'s> Parser<'s, '_> {
             ),
         }
     }
+}
+
+fn drawer_bounds<'s>(text: &'s str, opener: &'s str) -> Option<(&'s str, &'s str, usize)> {
+    let name = opener.strip_prefix(':')?.strip_suffix(':')?;
+    if name.is_empty()
+        || !name
+            .chars()
+            .all(|c| c.is_alphanumeric() || "_-".contains(c))
+    {
+        return None;
+    }
+    let (contents, len) = delimited(text, |line| line.eq_ignore_ascii_case(":END:"))?;
+    Some((name, contents, len))
 }
 
 fn marked_line(line: &str, marker: char) -> Option<&str> {

@@ -197,7 +197,6 @@ mod at_point {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn list_item() {
         let doc = parse("- item");
         let [(items, plain_list)] = exactly(
@@ -217,7 +216,6 @@ mod at_point {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn blank_between_items() {
         let doc = parse("- Para1\n\n- Para2");
         let [first, second] = exactly(items(&doc));
@@ -227,7 +225,6 @@ mod at_point {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn blank_after_list() {
         let doc = parse("- Para1\n- Para2\n\nPara3");
         let [_, second] = exactly(items(&doc));
@@ -238,7 +235,6 @@ mod at_point {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn blank_after_list_in_subtree() {
         let doc = parse("* Headline\n- Para1\n- Para2\n\nPara3\n* Another headline");
         let [_, second] = exactly(items(&doc));
@@ -249,7 +245,6 @@ mod at_point {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn paragraph_in_item() {
         let doc = parse("- a");
         let [(paragraph, parent)] = exactly(
@@ -260,7 +255,6 @@ mod at_point {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn list_in_nested_block() {
         let doc = parse("- outer\n  #+begin_center\n  - inner\n  #+end_center");
         let [parent] = exactly(
@@ -354,7 +348,6 @@ mod context {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn bold_item_tag_at_eof() {
         let doc = parse("- *bold* ::");
         let [bold] = exactly(objects!(&doc, O::Bold(_)));
@@ -364,7 +357,6 @@ mod context {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn bold_item_tag_before_newline() {
         let doc = parse("- *bold* ::\n");
         let [bold] = exactly(objects!(&doc, O::Bold(_)));

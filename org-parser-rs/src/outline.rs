@@ -105,6 +105,11 @@ impl<'s> Parser<'s, '_> {
                 | E::InlineTask {
                     body: Some(body), ..
                 } => self.collect_settings(&body.elements),
+                E::PlainList { items, .. } => {
+                    for item in items {
+                        self.collect_settings(&item.body.elements);
+                    }
+                }
                 _ => {}
             }
         }
@@ -167,13 +172,7 @@ impl<'s> Parser<'s, '_> {
         level(line).filter(|n| n.get() >= self.config.inline_task_min_level)
     }
 
-    pub(super) fn inline_task(
-        &self,
-        text: &'s str,
-        line: &'s str,
-        depth: NonZeroUsize,
-    ) -> (ElementKind<'s>, usize) {
-        let heading = self.heading(line.trim_end_matches('\n'), depth);
+    pub(super) fn task_bounds(&self, text: &'s str, line: &str) -> (Option<&'s str>, usize) {
         let mut end = line.len();
         for next in text[end..].split_inclusive('\n') {
             if let Some(level) = level(next) {
@@ -181,26 +180,25 @@ impl<'s> Parser<'s, '_> {
                     .trim_matches([' ', '\t', '\n'])
                     .eq_ignore_ascii_case("END")
                 {
-                    let body = self.body_at(&text[line.len()..end], Position::Heading);
-                    return (
-                        ElementKind::InlineTask {
-                            heading,
-                            body: Some(body),
-                        },
-                        end + next.len(),
-                    );
+                    return (Some(&text[line.len()..end]), end + next.len());
                 }
                 break;
             }
             end += next.len();
         }
-        (
-            ElementKind::InlineTask {
-                heading,
-                body: None,
-            },
-            line.len(),
-        )
+        (None, line.len())
+    }
+
+    pub(super) fn inline_task(
+        &self,
+        text: &'s str,
+        line: &'s str,
+        depth: NonZeroUsize,
+    ) -> (ElementKind<'s>, usize) {
+        let heading = self.heading(line.trim_end_matches('\n'), depth);
+        let (contents, len) = self.task_bounds(text, line);
+        let body = contents.map(|s| self.body_at(s, Position::Heading));
+        (ElementKind::InlineTask { heading, body }, len)
     }
 
     fn heading(&self, line: &'s str, level: NonZeroUsize) -> Heading<'s> {

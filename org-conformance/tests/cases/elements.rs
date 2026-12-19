@@ -114,7 +114,6 @@ mod paragraph_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn attribute_belongs_to_list() {
         let doc = parse("#+ATTR_LATEX: test\n- item 1");
         let [paragraph] = exactly(elements!(&doc, E::Paragraph(_)));
@@ -212,7 +211,6 @@ mod fixed_width_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn indentation_splits_at_item_boundary() {
         let doc = parse("\n- Item\n  : fixed-width inside\n: fixed-width outside");
         let [(first, first_parent), (second, second_parent)] = exactly(
