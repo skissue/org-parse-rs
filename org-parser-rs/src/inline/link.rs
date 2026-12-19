@@ -1,4 +1,4 @@
-use super::{Context, Kind, Match, Object, Parser};
+use super::{Context, Kind, Match, Object, Parser, Scan};
 use crate::syntax::{case_fold, is_space, is_word, radio_boundary};
 use crate::{Link, LinkFormat};
 use std::{borrow::Cow, fmt::Write};
@@ -47,7 +47,10 @@ fn protocol(text: &str) -> Option<(&str, &str)> {
 
 /// The address cannot contain an unescaped bracket. The description is
 /// nonempty and ends at the first double close, even inside other markup.
-fn bracket_parts(text: &str) -> Option<(&str, Option<&str>)> {
+fn bracket_parts<'s>(text: &'s str, scan: &mut Scan) -> Option<(&'s str, Option<&'s str>)> {
+    if scan.no_bracket_close {
+        return None;
+    }
     let mut fallback = None;
     for (i, delimiter) in text.match_indices(['[', ']']) {
         let address = &text[..i];
@@ -67,8 +70,11 @@ fn bracket_parts(text: &str) -> Option<(&str, Option<&str>)> {
                 fallback = Some((address, None));
             } else if let Some(description) = tail.strip_prefix('[')
                 && let Some(first) = description.chars().next()
-                && let Some(end) = description[first.len_utf8()..].find("]]")
             {
+                let Some(end) = description[first.len_utf8()..].find("]]") else {
+                    scan.no_bracket_close = true;
+                    return fallback;
+                };
                 return Some((address, Some(&description[..first.len_utf8() + end])));
             }
         }
@@ -370,25 +376,34 @@ impl<'s> Parser<'s, '_> {
         Some((Kind::Link(Box::new(link)), len))
     }
 
-    pub(super) fn angle_link(&self, text: &'s str) -> Match<'s> {
-        let (scheme, path) = protocol(&text[1..])?;
-        let (path, _) = path.split_once('>')?;
-        if path
-            .split('\n')
-            .skip(1)
-            .any(|s| s.trim_matches([' ', '\t']).is_empty())
-        {
+    pub(super) fn angle_link(&self, text: &'s str, scan: &mut Scan) -> Match<'s> {
+        let span = self.span(text);
+        if span.start < scan.resume_angles_at {
             return None;
         }
-        let len = scheme.len() + path.len() + 3;
+        let (_, mut path) = protocol(&text[1..])?;
+        let len = loop {
+            let Some(end) = path.find(['>', '\n']) else {
+                scan.resume_angles_at = span.end;
+                return None;
+            };
+            if path.as_bytes()[end] == b'>' {
+                break text.len() - path.len() + end + 1;
+            }
+            path = path[end + 1..].trim_start_matches([' ', '\t']);
+            if path.starts_with(['>', '\n']) {
+                scan.resume_angles_at = self.span(path).start;
+                return None;
+            }
+        };
         let raw = &text[1..len - 1];
         let mut link = self.link(join_lines(raw, ""), LinkFormat::Angle, Vec::new());
         link.raw = raw.into();
         Some((Kind::Link(Box::new(link)), len))
     }
 
-    pub(super) fn bracket_link(&self, text: &'s str) -> Match<'s> {
-        let (address, description) = bracket_parts(&text[2..])?;
+    pub(super) fn bracket_link(&self, text: &'s str, scan: &mut Scan) -> Match<'s> {
+        let (address, description) = bracket_parts(&text[2..], scan)?;
         let len = address.len() + 4 + description.map_or(0, |s| s.len() + 2);
         let contents = description.map_or_else(Vec::new, |s| self.objects(s, Context::Link));
         let link = self.link(decode(address), LinkFormat::Bracket, contents);

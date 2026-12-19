@@ -561,6 +561,54 @@ fn malformed_link_leaves_display_math_delimiters_visible() {
 }
 
 #[test]
+fn unfinished_bracket_links_leave_the_rest_of_a_long_paragraph_intact() {
+    let unfinished = "[[a][".repeat(50_000);
+    let source = format!("[[ok]] {unfinished} *end*");
+    let doc = parse(&source);
+    let [objects] = exactly(elements!(&doc, E::Paragraph(objects) => objects));
+    assert_objects!(objects, [O::Link(_), O::Text(_), O::Bold(_)]);
+    assert_eq!(&source[objects[1].span.clone()], format!("{unfinished} "));
+}
+
+#[test]
+fn unfinished_angle_links_leave_the_rest_of_a_long_paragraph_intact() {
+    let unfinished = "<file: ".repeat(100_000);
+    let source = format!("<file:ok> {unfinished}*end*");
+    let doc = parse(&source);
+    let [objects] = exactly(elements!(&doc, E::Paragraph(objects) => objects));
+    assert_objects!(objects, [O::Link(_), O::Text(_), O::Bold(_)]);
+    assert_eq!(&source[objects[1].span.clone()], unfinished);
+}
+
+#[test]
+fn unfinished_angle_links_stop_at_a_blank_continuation() {
+    let source = format!("{}\n  > <file:still>", "<file: ".repeat(50_000));
+    let doc = parse(&source);
+    let [link] = exactly(objects!(&doc, O::Link(link) => link));
+    assert_eq!(link.format, LinkFormat::Angle);
+    assert_eq!(link.path, "still");
+}
+
+#[test]
+fn unfinished_cookies_leave_later_emphasis_visible() {
+    let source = format!("[0/2] {} *end*", "[1".repeat(150_000));
+    let doc = parse(&source);
+    let [objects] = exactly(elements!(&doc, E::Paragraph(objects) => objects));
+    assert_objects!(
+        objects,
+        [O::StatisticsCookie("[0/2]"), O::Text(_), O::Bold(_)]
+    );
+}
+
+#[test]
+fn unfinished_dates_do_not_consume_the_timestamp_on_the_next_line() {
+    let source = format!("{}\n<2026-12-19>", "[2020-01-01 ".repeat(20_000));
+    let doc = parse(&source);
+    let [stamp] = exactly(objects!(&doc, O::Timestamp(stamp) => stamp));
+    assert_eq!(stamp.raw, "<2026-12-19>");
+}
+
+#[test]
 fn plain_links_need_two_units_and_stop_at_unmatched_or_deep_groups() {
     let doc = parse(
         "cat:file:ab. file:x file:[] file:(a) file:x([]) file:x[a> file:aa((())) file:aa---! file:a✪ file:abc。，",

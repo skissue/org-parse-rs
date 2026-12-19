@@ -19,10 +19,19 @@ pub(crate) enum Context {
 /// A successful match gives the object and its byte length before post-blank.
 type Match<'s> = Option<(Kind<'s>, usize)>;
 
+/// Failed searches can rule out later openers within the same inline region.
+#[derive(Default)]
+struct Scan {
+    no_bracket_close: bool,
+    resume_angles_at: usize,
+    last_date_close: Option<usize>,
+}
+
 impl<'s> Parser<'s, '_> {
     pub(crate) fn objects(&self, text: &'s str, context: Context) -> Vec<Object<'s>> {
         let mut objects = Vec::new();
         let mut start = 0;
+        let mut scan = Scan::default();
         let mut radio = match context {
             Context::Standard | Context::Title | Context::TableCell | Context::Keyword => {
                 self.next_radio(text, 0)
@@ -30,13 +39,16 @@ impl<'s> Parser<'s, '_> {
             Context::Link | Context::RadioTarget | Context::CitationAffix => None,
         };
         for (i, ch) in text.char_indices() {
+            if ch == '\n' {
+                scan.last_date_close = None;
+            }
             if i < start {
                 continue;
             }
             let rest = &text[i..];
             let prev = text[..i].chars().next_back();
             let next = radio.map(|(at, path)| (at - i, path));
-            let Some((kind, len)) = self.object_at(rest, prev, ch, context, next) else {
+            let Some((kind, len)) = self.object_at(rest, prev, ch, context, next, &mut scan) else {
                 continue;
             };
             if i > start {
@@ -79,6 +91,7 @@ impl<'s> Parser<'s, '_> {
         ch: char,
         context: Context,
         radio: Option<(usize, &'s str)>,
+        scan: &mut Scan,
     ) -> Match<'s> {
         if ch == '$'
             && let Some(fragment) = tex::dollar(rest, prev)
@@ -128,7 +141,7 @@ impl<'s> Parser<'s, '_> {
             '[' if context == Context::Link => statistics_cookie(rest),
             _ if context == Context::Link => None,
             '[' if context != Context::CitationAffix && rest.starts_with("[[") => {
-                self.bracket_link(rest)
+                self.bracket_link(rest, scan)
             }
             '<' if rest.starts_with("<<") => {
                 if let Some(text) = rest.strip_prefix("<<<") {
@@ -153,26 +166,37 @@ impl<'s> Parser<'s, '_> {
                 self.footnote_reference(rest)
             }
             '<' if opener == "<%" => None,
-            '[' | '<' => crate::time::timestamp(rest)
-                .map(|ts| {
+            '[' | '<' => {
+                if (rest.as_bytes().get(1).is_some_and(u8::is_ascii_digit)
+                    || rest.starts_with("<%%("))
+                    && self.has_date_close(rest, scan)
+                    && let Some(ts) = crate::time::timestamp(rest)
+                {
                     let len = ts.raw.len();
-                    (Kind::Timestamp(Box::new(ts)), len)
-                })
-                .or_else(|| {
-                    if ch == '[' && context != Context::TableCell {
-                        if rest.starts_with("[%") || rest.starts_with("[/") {
-                            statistics_cookie(opener)
-                        } else {
-                            statistics_cookie(rest)
-                        }
-                    } else if ch == '<' && context != Context::CitationAffix && opener.len() > 2 {
-                        self.angle_link(rest)
+                    return Some((Kind::Timestamp(Box::new(ts)), len));
+                }
+                if ch == '[' && context != Context::TableCell {
+                    if rest.starts_with("[%") || rest.starts_with("[/") {
+                        statistics_cookie(opener)
                     } else {
-                        None
+                        statistics_cookie(rest)
                     }
-                }),
+                } else if ch == '<' && context != Context::CitationAffix && opener.len() > 2 {
+                    self.angle_link(rest, scan)
+                } else {
+                    None
+                }
+            }
             _ => None,
         }
+    }
+
+    fn has_date_close(&self, text: &str, scan: &mut Scan) -> bool {
+        let start = self.span(text).start;
+        let last = scan
+            .last_date_close
+            .get_or_insert_with(|| start + crate::first_line(text).rfind(['>', ']']).unwrap_or(0));
+        start < *last
     }
 
     fn emphasis(&self, text: &'s str, prev: Option<char>, marker: char) -> Match<'s> {
@@ -303,14 +327,15 @@ fn target_value<'s>(text: &'s str, closing: &str) -> Option<&'s str> {
 }
 
 fn statistics_cookie(text: &str) -> Match<'_> {
-    let end = text.find(']')?;
-    let body = &text[1..end];
-    let digits = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
-    let percent = body.strip_suffix('%').is_some_and(digits);
-    let fraction = body
-        .split_once('/')
-        .is_some_and(|(a, b)| digits(a) && digits(b));
-    (percent || fraction).then_some((Kind::StatisticsCookie(&text[..=end]), end + 1))
+    let digit = |c: char| c.is_ascii_digit();
+    let rest = text[1..].trim_start_matches(digit);
+    let tail = if let Some(second) = rest.strip_prefix('/') {
+        second.trim_start_matches(digit)
+    } else {
+        rest.strip_prefix('%')?
+    };
+    let len = text.len() - tail.strip_prefix(']')?.len();
+    Some((Kind::StatisticsCookie(&text[..len]), len))
 }
 
 fn export_snippet(text: &str) -> Match<'_> {
