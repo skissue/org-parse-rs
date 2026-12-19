@@ -180,6 +180,7 @@ impl<'s> Parser<'s, '_> {
         pass: &mut Pass<'_, 'tree, 's>,
     ) {
         use ElementKind as E;
+        let end = elements.last().map_or(0, |element| element.span.end);
         for element in elements {
             for keyword in &mut element.affiliated {
                 if let AffiliatedKind::Caption { long, short } = &mut keyword.kind {
@@ -188,18 +189,20 @@ impl<'s> Parser<'s, '_> {
                 }
             }
             match &mut element.kind {
-                E::Keyword { key, .. } if matches!(pass, Pass::Links(_)) => {
-                    // Org parses caption objects even when it subsequently
-                    // discards the affiliation because there is no element.
-                    if key.starts_with("CAPTION")
-                        && let Some(AffiliatedKind::Caption {
-                            mut short,
-                            mut long,
-                        }) =
-                            self.affiliation(crate::first_line(&self.source[element.span.start..]))
-                    {
-                        self.visit_objects(&mut short, pass);
-                        self.visit_objects(&mut long, pass);
+                E::Keyword { .. } if matches!(pass, Pass::Links(_)) => {
+                    // On rejection Org rewinds, consumes one keyword, then
+                    // tries the remaining affiliations (including captions) again.
+                    if !element.affiliated.is_empty() {
+                        continue;
+                    }
+                    for line in self.source[element.span.start..end].split_inclusive('\n') {
+                        let Some(mut kind) = self.affiliation(line) else {
+                            break;
+                        };
+                        if let AffiliatedKind::Caption { short, long } = &mut kind {
+                            self.visit_objects(short, pass);
+                            self.visit_objects(long, pass);
+                        }
                     }
                 }
                 E::Keyword { key, value } if key == "LINK" => {

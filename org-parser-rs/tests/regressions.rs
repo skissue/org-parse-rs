@@ -738,6 +738,27 @@ fn orphaned_captions_still_attempt_abbreviation_expansion() {
 }
 
 #[test]
+fn rejected_affiliations_retry_the_remaining_captions_at_each_keyword() {
+    let doc = parse(concat!(
+        "#+LINK: i https://x/%(identity)\n#+LINK: i https://y/%(identity)\n",
+        "#+NAME: n\n#+CAPTION: [[i]]\n\n[[i:a]]",
+    ));
+    let [link] = exactly(objects!(&doc, O::Link(link) => link));
+    assert_eq!(link.kind, "fuzzy");
+    assert_eq!(link.path, "i:a");
+}
+
+#[test]
+fn accepted_affiliations_expand_each_caption_only_once() {
+    let doc = parse(concat!(
+        "#+LINK: i https://x/%(identity)\n#+LINK: i https://y/%(identity)\n",
+        "#+NAME: n\n#+CAPTION: [[i]]\n[[i:a]]",
+    ));
+    let paths = objects!(&doc, O::Link(link) => link.path.as_ref());
+    assert_eq!(paths, ["i", "//x/a"]);
+}
+
+#[test]
 fn an_abbreviation_can_fail_inside_radio_target_markup() {
     let doc = parse(concat!(
         "#+LINK: i file:good/%s\n#+LINK: i https://bad/%(identity)\n",
