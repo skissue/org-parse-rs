@@ -175,7 +175,6 @@ mod get_heading {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn simple() {
         let doc = parse("* H");
         let [headline] = exactly(headlines(&doc));
@@ -184,7 +183,6 @@ mod get_heading {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn with_body() {
         let doc = parse("* H\nText");
         let [headline] = exactly(headlines(&doc));
@@ -194,7 +192,6 @@ mod get_heading {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn custom_todo() {
         let doc = parse("#+TODO: TODO | DONE\n* TODO H");
         let [headline] = exactly(headlines(&doc));
@@ -203,7 +200,6 @@ mod get_heading {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn priority() {
         let doc = parse("* [#A] H");
         let [headline] = exactly(headlines(&doc));
@@ -212,7 +208,6 @@ mod get_heading {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn commented() {
         let doc = parse("* COMMENT H");
         let [headline] = exactly(headlines(&doc));
@@ -221,7 +216,6 @@ mod get_heading {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn tagged() {
         let doc = parse("* H :tag:");
         let [headline] = exactly(headlines(&doc));
@@ -230,7 +224,6 @@ mod get_heading {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn todo_case_mismatch() {
         let doc = parse("#+TODO: TODO | DONE\n* Todo H");
         let [headline] = exactly(headlines(&doc));
@@ -239,7 +232,6 @@ mod get_heading {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn todo_and_priority() {
         let doc = parse("* TODO [#A] H");
         let [headline] = exactly(headlines(&doc));
@@ -249,7 +241,6 @@ mod get_heading {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn todo_priority_and_comment() {
         let doc = parse("* TODO [#A] COMMENT H");
         let [headline] = exactly(headlines(&doc));
@@ -260,7 +251,6 @@ mod get_heading {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn empty_heading_has_empty_text() {
         let doc = parse("* ");
         let [headline] = exactly(headlines(&doc));
@@ -274,7 +264,6 @@ mod in_commented_heading_p {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn commented_heading() {
         let doc = parse("* COMMENT Headline\nBody");
         let [headline] = exactly(headlines(&doc));
@@ -282,7 +271,6 @@ mod in_commented_heading_p {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn not_inherited() {
         let doc = parse("* COMMENT Headline\n** Level 2\nBody");
         let [(first, _), (second, second_parent)] =
@@ -293,7 +281,6 @@ mod in_commented_heading_p {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn mixed_case() {
         let doc = parse("* Comment Headline\nBody");
         let [headline] = exactly(headlines(&doc));
@@ -301,7 +288,6 @@ mod in_commented_heading_p {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn missing_separator() {
         let doc = parse("* COMMENTHeadline\nBody");
         let [headline] = exactly(headlines(&doc));
@@ -314,7 +300,6 @@ mod in_archived_heading_p {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn archive_tag() {
         let doc = parse("* Headline :ARCHIVE:\nBody");
         let [headline] = exactly(headlines(&doc));
@@ -322,7 +307,6 @@ mod in_archived_heading_p {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn not_inherited() {
         let doc = parse("* Headline :ARCHIVE:\n** Level 2\nBody");
         let [(first, _), (second, second_parent)] =
@@ -333,7 +317,6 @@ mod in_archived_heading_p {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn longer_tag() {
         let doc = parse("* Headline :NOARCHIVE:\n** Level 2\nBody");
         let [first, second] = exactly(headlines(&doc));
@@ -347,7 +330,6 @@ mod map_entries {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn offsets_and_levels() {
         let doc = parse("* Level 1\n** Level 2");
         let [first, second] = exactly(headlines(&doc));
@@ -358,7 +340,6 @@ mod map_entries {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn nested_titles() {
         let doc = parse("* H1\n** H1.1\n** H1.2\n");
         let [first, second, third] = exactly(headlines(&doc));
@@ -371,7 +352,6 @@ mod map_entries {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn siblings_with_todo() {
         let doc = parse("* one\n* TODO two\n* three\n* four\n");
         let [first, second, third, fourth] = exactly(headlines(&doc));
@@ -388,7 +368,6 @@ mod set_regexps_and_options {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn todo_sequence() {
         let doc = parse("#+TODO: A B | C\n* A\n* B\n* C");
         let [first, second, third] = exactly(headlines(&doc));
@@ -398,7 +377,6 @@ mod set_regexps_and_options {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn multiple_sequences() {
         let doc = parse("#+TODO: A | B\n#+TODO: C | D\n* A\n* B\n* C\n* D");
         let [first, second, third, fourth] = exactly(headlines(&doc));
@@ -409,7 +387,6 @@ mod set_regexps_and_options {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn typed_keywords() {
         let doc = parse("#+TYP_TODO: A B | C\n* A\n* B\n* C");
         let [first, second, third] = exactly(headlines(&doc));
@@ -419,7 +396,6 @@ mod set_regexps_and_options {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn shortcut() {
         let doc = parse("#+TODO: A(a)\n* A");
         let [headline] = exactly(headlines(&doc));
@@ -427,7 +403,6 @@ mod set_regexps_and_options {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn logging_and_shortcuts() {
         let doc = parse("#+TODO: A(a) B(b@/!) | C(c!) D(d@)\n* A\n* B\n* C\n* D");
         let [first, second, third, fourth] = exactly(headlines(&doc));
@@ -461,7 +436,6 @@ mod priority_parsing {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn one_digit() {
         let doc = parse("* [#7] H");
         let [headline] = exactly(headlines(&doc));
@@ -469,7 +443,6 @@ mod priority_parsing {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn two_digits() {
         let doc = parse("* [#42] H");
         let [headline] = exactly(headlines(&doc));
@@ -477,7 +450,6 @@ mod priority_parsing {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn letter() {
         let doc = parse("* [#G] H");
         let [headline] = exactly(headlines(&doc));
@@ -490,7 +462,6 @@ mod org_heading_components {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn letter_priority() {
         let doc = parse("* [#A] H1\n Body");
         let [headline] = exactly(headlines(&doc));
@@ -499,7 +470,6 @@ mod org_heading_components {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn single_digit_priority() {
         let doc = parse("* [#2] H1\n Body");
         let [headline] = exactly(headlines(&doc));
@@ -508,7 +478,6 @@ mod org_heading_components {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn two_digit_priority() {
         let doc = parse("* [#10] H1\n Body");
         let [headline] = exactly(headlines(&doc));

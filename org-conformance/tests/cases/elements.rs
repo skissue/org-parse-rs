@@ -5,7 +5,6 @@ mod paragraph_parser {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn plain() {
         let doc = parse("Paragraph");
         assert_eq!(elements!(&doc, E::Paragraph(_)).len(), 1);

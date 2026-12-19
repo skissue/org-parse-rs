@@ -24,11 +24,6 @@ pub enum Setup {
 }
 
 #[track_caller]
-pub fn parse(_input: &str) -> Document<'_> {
-    todo!("connect org-parser-rs when the parser is implemented")
-}
-
-#[track_caller]
 pub fn parse_with(input: &str, _setup: Setup) -> Document<'_> {
     parse(input)
 }

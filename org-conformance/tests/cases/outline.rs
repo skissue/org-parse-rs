@@ -5,7 +5,6 @@ mod section_parser {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn body_belongs_to_headline() {
         let doc = parse("* Headline\nText");
         let [parent] = exactly(nodes!(&doc, (Node::Section(_), parent) => parent));
@@ -13,7 +12,6 @@ mod section_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn preamble_belongs_to_document() {
         let doc = parse("Text");
         let [parent] = exactly(nodes!(&doc, (Node::Section(_), parent) => parent));
@@ -21,7 +19,6 @@ mod section_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn adjacent_headlines_have_no_section() {
         let doc = parse("* Headline 1\n* Headline 2");
         let [first, second] = exactly(headlines(&doc));
@@ -31,7 +28,6 @@ mod section_parser {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn section_ends_before_subheading() {
         let doc = parse("* Head\nText\n** Sub-Head");
         let [(first, _), (second, second_parent)] =
@@ -53,7 +49,6 @@ mod org_data_parser {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn full_document_range() {
         let input = "This is test.";
         let doc = parse(input);
@@ -98,7 +93,6 @@ mod headline_todo_keyword {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn todo_before_title() {
         let doc = parse("* TODO Headline");
         let [headline] = exactly(headlines(&doc));
@@ -106,7 +100,6 @@ mod headline_todo_keyword {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn requires_word_boundary() {
         let doc = parse("* TODOHeadline");
         let [headline] = exactly(headlines(&doc));
@@ -114,7 +107,6 @@ mod headline_todo_keyword {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn todo_only_has_no_title_objects() {
         let doc = parse("* TODO");
         let [headline] = exactly(headlines(&doc));
@@ -124,7 +116,6 @@ mod headline_todo_keyword {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn tag_only() {
         let doc = parse("* :tag:");
         let [headline] = exactly(headlines(&doc));
@@ -132,7 +123,6 @@ mod headline_todo_keyword {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn comment_only() {
         let doc = parse("* COMMENT");
         let [headline] = exactly(headlines(&doc));
@@ -140,7 +130,6 @@ mod headline_todo_keyword {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn comment_before_title() {
         let doc = parse("* COMMENT title");
         let [headline] = exactly(headlines(&doc));
@@ -148,7 +137,6 @@ mod headline_todo_keyword {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn comment_attached_to_tag() {
         let doc = parse("* COMMENT:tag:");
         let [headline] = exactly(headlines(&doc));
@@ -161,7 +149,6 @@ mod headline_tags {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn none() {
         let doc = parse("* Headline");
         let [headline] = exactly(headlines(&doc));
@@ -169,7 +156,6 @@ mod headline_tags {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn requires_space_before_tags() {
         let doc = parse("* Headline:notatag:");
         let [headline] = exactly(headlines(&doc));
@@ -177,7 +163,6 @@ mod headline_tags {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn single() {
         let doc = parse("* Headline :tag:");
         let [headline] = exactly(headlines(&doc));
@@ -185,7 +170,6 @@ mod headline_tags {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn multiple() {
         let doc = parse("* Headline :tag:tag2:");
         let [headline] = exactly(headlines(&doc));
@@ -193,7 +177,6 @@ mod headline_tags {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn underscore() {
         let doc = parse("* Headline :tag_valid:");
         let [headline] = exactly(headlines(&doc));
@@ -201,7 +184,6 @@ mod headline_tags {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn hash_and_percent() {
         let doc = parse("* Headline :tag_valid#1%%:");
         let [headline] = exactly(headlines(&doc));
@@ -209,7 +191,6 @@ mod headline_tags {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn rejects_caret() {
         let doc = parse("* Headline :tag^:");
         let [headline] = exactly(headlines(&doc));
@@ -217,7 +198,6 @@ mod headline_tags {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn empty_last_tag() {
         let doc = parse("* Headline :tag::");
         let [headline] = exactly(headlines(&doc));
@@ -225,7 +205,6 @@ mod headline_tags {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn only_last_group() {
         let doc = parse("* Headline :notatag: :tag:");
         let [headline] = exactly(headlines(&doc));
@@ -233,7 +212,6 @@ mod headline_tags {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn tag_before_title_is_text() {
         let doc = parse("* :notatag: Headline");
         let [headline] = exactly(headlines(&doc));
@@ -246,7 +224,6 @@ mod headline_comment_keyword {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn ordinary_title() {
         let doc = parse("* Headline");
         let [headline] = exactly(headlines(&doc));
@@ -254,7 +231,6 @@ mod headline_comment_keyword {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn uppercase() {
         let doc = parse("* COMMENT Headline");
         let [headline] = exactly(headlines(&doc));
@@ -263,7 +239,6 @@ mod headline_comment_keyword {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn mixed_case() {
         let doc = parse("* Comment Headline");
         let [headline] = exactly(headlines(&doc));
@@ -272,7 +247,6 @@ mod headline_comment_keyword {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn after_todo() {
         let doc = parse("* TODO COMMENT Headline");
         let [headline] = exactly(headlines(&doc));
@@ -281,7 +255,6 @@ mod headline_comment_keyword {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn comment_only() {
         let doc = parse("* COMMENT");
         let [headline] = exactly(headlines(&doc));
@@ -295,7 +268,6 @@ mod headline_archive_tag {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn untagged() {
         let doc = parse("* Headline");
         let [headline] = exactly(headlines(&doc));
@@ -303,7 +275,6 @@ mod headline_archive_tag {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn archive() {
         let doc = parse("* Headline :ARCHIVE:");
         let [headline] = exactly(headlines(&doc));
@@ -311,7 +282,6 @@ mod headline_archive_tag {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn among_other_tags() {
         let doc = parse("* Headline :test:ARCHIVE:");
         let [headline] = exactly(headlines(&doc));
@@ -319,7 +289,6 @@ mod headline_archive_tag {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn case_sensitive() {
         let doc = parse("* Headline :Archive:");
         let [headline] = exactly(headlines(&doc));
