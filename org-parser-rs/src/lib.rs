@@ -85,7 +85,7 @@ fn blank(line: &str) -> bool {
 fn skip_blank(text: &str) -> &str {
     let len: usize = text
         .split_inclusive('\n')
-        .take_while(|line| blank(line))
+        .take_while(|line| line.trim_matches([' ', '\t', '\r', '\n']).is_empty())
         .map(str::len)
         .sum();
     &text[len..]

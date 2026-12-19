@@ -54,6 +54,28 @@ fn level(line: &str) -> Option<NonZeroUsize> {
     NonZeroUsize::new(line.len() - rest.len())
 }
 
+// Org searches as far as the first valid cookie, even past ordinary words.
+fn priority(text: &str) -> (Option<usize>, &str) {
+    for (pos, _) in text.match_indices("[#") {
+        let rest = &text[pos + 2..];
+        let (value, len) = match rest.as_bytes() {
+            [letter, b']', ..] if letter.is_ascii_alphabetic() => (*letter as usize, 2),
+            [digit @ b'0'..=b'9', b']', ..] => ((digit - b'0') as usize, 2),
+            [b'1'..=b'6', b'0'..=b'9', b']', ..] => {
+                let number = rest[..2].parse().unwrap();
+                if number > 64 {
+                    continue;
+                }
+                (number, 3)
+            }
+            _ => continue,
+        };
+        let tail = &rest[len..];
+        return (Some(value), tail.strip_prefix(' ').unwrap_or(tail));
+    }
+    (None, text)
+}
+
 impl<'s> Parser<'s, '_> {
     pub(super) fn document(&self) -> Document<'s> {
         let mut outline = self
@@ -105,38 +127,35 @@ impl<'s> Parser<'s, '_> {
     }
 
     fn heading(&self, line: &'s str, level: NonZeroUsize) -> Heading<'s> {
-        let mut rest = line[level.get()..].trim_matches([' ', '\t']);
-        let mut todo = None;
-        if let Some(word) = rest.split_ascii_whitespace().next()
-            && let Some(state) = self.todos.iter().find(|state| state.keyword == word)
-        {
-            todo = Some(Todo {
+        let mut rest = line[level.get()..].trim_start_matches([' ', '\t']);
+        let word = rest.split(' ').next().unwrap();
+        let todo = self
+            .todos
+            .iter()
+            .find(|state| state.keyword == word)
+            .map(|state| Todo {
                 keyword: word,
                 done: state.done,
             });
+        if todo.is_some() {
             rest = rest[word.len()..].trim_start_matches([' ', '\t']);
         }
-        let mut priority = None;
-        if let Some((value, tail)) = rest.strip_prefix("[#").and_then(|s| s.split_once(']')) {
-            priority = match value.as_bytes() {
-                [c @ b'A'..=b'Z'] => Some(*c as usize),
-                [b'0'..=b'9'] | [b'0'..=b'9', b'0'..=b'9'] => value.parse().ok(),
-                _ => None,
-            };
-            if priority.is_some() {
-                rest = tail.trim_start_matches([' ', '\t']);
-            }
-        }
-        let commented = rest == "COMMENT"
-            || rest
-                .strip_prefix("COMMENT")
-                .is_some_and(|s| s.starts_with([' ', '\t']));
+        let (priority, mut rest) = priority(rest);
+        let commented = rest == "COMMENT" || rest.starts_with("COMMENT ");
         if commented {
-            rest = rest["COMMENT".len()..].trim_start_matches([' ', '\t']);
+            rest = &rest["COMMENT".len()..];
         }
+        // A tag group or whitespace can leave an empty text node, whereas
+        // metadata ending exactly at end of line leaves no title objects.
+        let has_title = !rest.is_empty() || line.ends_with([' ', '\t']);
+        rest = rest.trim_matches([' ', '\t']);
         let mut tags = Vec::new();
         let last = rest.rsplit([' ', '\t']).next().unwrap();
         if let Some(group) = last.strip_prefix(':').and_then(|s| s.strip_suffix(':'))
+            && line
+                .trim_end_matches([' ', '\t'])
+                .strip_suffix(last)
+                .is_some_and(|s| s.ends_with([' ', '\t']))
             && group
                 .chars()
                 .all(|c| c.is_alphanumeric() || "_@#%:".contains(c))
@@ -144,17 +163,17 @@ impl<'s> Parser<'s, '_> {
             tags.extend(group.split(':'));
             rest = rest[..rest.len() - last.len()].trim_end_matches([' ', '\t']);
         }
-        let title = if rest.is_empty() && todo.is_some() {
-            Vec::new()
-        } else {
+        let title = if has_title {
             self.objects(rest, Context::Title)
+        } else {
+            Vec::new()
         };
         Heading {
             level,
             todo,
             priority,
             commented,
-            raw_title: rest,
+            raw_title: rest.trim(),
             title,
             tags,
         }
