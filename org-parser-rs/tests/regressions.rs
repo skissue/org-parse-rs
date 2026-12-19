@@ -2,7 +2,9 @@
 
 //! Full-document regressions outside the translated upstream inventory.
 
-use org_parser_rs::{ElementKind, ObjectKind, parse};
+pub mod support;
+
+use support::*;
 
 #[test]
 fn todo_must_start_at_the_title_boundary() {
@@ -54,9 +56,7 @@ fn dollar_boundary_preserves_the_following_display_math() {
     let ElementKind::Paragraph(p) = &section.elements[0].kind else {
         panic!()
     };
-    assert_eq!(p.len(), 2);
-    assert!(matches!(p[0].kind, ObjectKind::Text("$α$+1 $α")));
-    assert!(matches!(p[1].kind, ObjectKind::LatexFragment("$$β$$")));
+    assert_objects!(p, [O::Text("$α$+1 $α"), O::LatexFragment("$$β$$")]);
 }
 
 #[test]
@@ -209,4 +209,51 @@ fn end_can_open_a_drawer_when_it_has_a_closer() {
     assert!(
         matches!(&section.elements[0].kind, ElementKind::Drawer { name: "END", body } if body.elements.len() == 1)
     );
+}
+
+#[test]
+fn running_clock_can_span_a_range_after_a_spaced_date() {
+    let doc =
+        parse("CLOCK: [2024-04-02 09:00]--[2024-04-02 10:00]\nCLOCK: [2024-04-02]--[2024-04-03]");
+    let [(stamp, duration)] =
+        exactly(elements!(&doc, E::Clock { timestamp, duration } => (timestamp, duration)));
+    assert!(duration.is_none());
+    assert_eq!(
+        stamp.as_ref().map(|s| s.raw),
+        Some("[2024-04-02 09:00]--[2024-04-02 10:00]")
+    );
+    let [stamp] = exactly(objects!(&doc, O::Timestamp(t) => t));
+    assert_eq!(stamp.raw, "[2024-04-02]--[2024-04-03]");
+}
+
+#[test]
+fn date_range_prefers_second_time_then_explicit_range_end() {
+    let doc = parse(
+        "<2024-01-01 Mon 09:00-10:30>--<2024-01-02 Tue>\n<2024-01-01 09:00-10:30>--<2024-01-02 14:15>",
+    );
+    let [first, second] = exactly(objects!(&doc, O::Timestamp(t) => t));
+    assert_eq!(end_time(first).map(|t| (t.hour, t.minute)), Some((10, 30)));
+    assert_eq!(end_time(second).map(|t| (t.hour, t.minute)), Some((14, 15)));
+}
+
+#[test]
+fn blank_after_planning_detaches_properties_but_keeps_the_drawer() {
+    let doc = parse("* H\nSCHEDULED: <2023-01-01>\n\n:PROPERTIES:\n:foo: bar\n:END:");
+    assert_eq!(elements!(&doc, E::PropertyDrawer(_)).len(), 1);
+    let section = doc.headings[0].section.as_ref().unwrap();
+    assert_elements!(section.elements, [E::Planning(_), E::PropertyDrawer(_)]);
+    assert_eq!(section.elements[0].post_blank, 1);
+    assert_eq!(property(&section.elements, "FOO"), None);
+}
+
+#[test]
+fn ordinary_dates_and_diary_expressions_search_different_time_positions() {
+    let doc =
+        parse("<2024-01-01 Mon nonsense 10:20> <2024-01-01 Mon 08:99-12:50> <%%(foo)X8:00-10:00>");
+    let [extra, invalid, diary] = exactly(objects!(&doc, O::Timestamp(t) => t));
+    assert!(extra.time.is_none());
+    assert_eq!(invalid.time.unwrap().minute, 99);
+    assert!(invalid.end.is_none());
+    assert_eq!(diary.time.unwrap().hour, 8);
+    assert_eq!(end_time(diary).unwrap().hour, 10);
 }

@@ -137,16 +137,28 @@ fn time(text: &str) -> Option<(Time, &str)> {
     ))
 }
 
-fn times(tail: &str) -> (Option<Time>, Option<Time>) {
-    let Some((start, rest)) = tail.split_ascii_whitespace().find_map(time) else {
-        return (None, None);
-    };
-    let end = rest
-        .strip_prefix('-')
-        .and_then(time)
-        .map(|(t, _)| t)
-        .filter(|t| t.hour < 30 && t.minute < 60);
-    (Some(start), end)
+fn date_time(info: &str) -> Option<Time> {
+    let info = info.trim_start_matches(' ');
+    let after_day =
+        info.trim_start_matches(|c: char| !c.is_ascii_digit() && !"]+>\r\n -".contains(c));
+    if info.len() != after_day.len() && !after_day.starts_with(' ') {
+        return None;
+    }
+    time(after_day.trim_start_matches(' ')).map(|(t, _)| t)
+}
+
+// Unlike a date's time field, ranges and diary times are searched for
+// anywhere in the suffix, and constrain the hour and minute digits.
+fn clock_times(info: &str) -> impl Iterator<Item = (Time, Option<Time>)> {
+    fn valid(s: &str) -> Option<(Time, &str)> {
+        time(s).filter(|(t, _)| t.hour < 30 && t.minute < 60)
+    }
+    info.match_indices(|c: char| c.is_ascii_digit())
+        .filter_map(|(i, _)| {
+            let (start, tail) = valid(&info[i..])?;
+            let end = tail.strip_prefix('-').and_then(valid).map(|(t, _)| t);
+            Some((start, end))
+        })
 }
 
 // Org validates the digit widths, not whether the date exists on the calendar.
@@ -182,12 +194,12 @@ pub(crate) fn timestamp(text: &str) -> Option<Timestamp<'_>> {
         if close == 0 {
             return None;
         }
-        let (time, end) = times(&body[close + 1..]);
+        let (time, end) = clock_times(&body[close + 1..]).next().unzip();
         return Some(Timestamp {
             raw: &text[..text.len() - tail.len()],
             start: TimestampStart::Diary(&text[3..close + 5]),
             time,
-            end: end.map(TimestampEnd::Time),
+            end: end.flatten().map(TimestampEnd::Time),
             repeater: None,
             warning: None,
         });
@@ -198,10 +210,11 @@ pub(crate) fn timestamp(text: &str) -> Option<Timestamp<'_>> {
     } else {
         TimestampStart::Inactive(date)
     };
-    let (time, to) = times(info);
+    let time = date_time(info);
+    let to = clock_times(info).find_map(|(_, end)| end);
     let end = if let Some((date, info, after)) = tail.strip_prefix("--").and_then(dated) {
         tail = after;
-        Some(TimestampEnd::Date(date, times(info).0))
+        Some(TimestampEnd::Date(date, date_time(info).or(to)))
     } else {
         to.map(TimestampEnd::Time)
     };
@@ -241,6 +254,15 @@ pub(crate) fn planning(line: &str) -> Option<Planning<'_>> {
     Some(result)
 }
 
+// The clock line recognizer can extend a spaced date through the last
+// bracket, even when the timestamp object itself ends earlier.
+fn inactive(text: &str) -> bool {
+    text.starts_with('[')
+        && text.ends_with(']')
+        && (text.len() == 12 || text.as_bytes().get(11) == Some(&b' '))
+        && dated(text).is_some()
+}
+
 pub(crate) fn clock(line: &str) -> Option<ElementKind<'_>> {
     let (key, rest) = line.split_at_checked(6)?;
     if !key.eq_ignore_ascii_case("CLOCK:") || !rest.starts_with([' ', '\t']) {
@@ -260,22 +282,19 @@ pub(crate) fn clock(line: &str) -> Option<ElementKind<'_>> {
     } else {
         (rest, None)
     };
-    let timestamp = if stamp.is_empty() && duration.is_some() {
-        None
-    } else {
-        let ts = timestamp(stamp)?;
-        if !stamp.starts_with('[')
-            || !stamp.ends_with(']')
-            || stamp != ts.raw
-            || stamp.contains(['<', '>'])
-            || stamp.contains("]--[") != duration.is_some()
+    if duration.is_some() {
+        if !stamp.is_empty()
+            && !stamp
+                .match_indices("]--[")
+                .any(|(i, _)| inactive(&stamp[..=i]) && inactive(&stamp[i + 3..]))
         {
             return None;
         }
-        Some(Box::new(ts))
-    };
+    } else if !inactive(stamp) {
+        return None;
+    }
     Some(ElementKind::Clock {
-        timestamp,
+        timestamp: timestamp(stamp).map(Box::new),
         duration,
     })
 }
