@@ -10,6 +10,7 @@ pub(crate) enum Context {
     TableCell,
     Keyword,
     CitationAffix,
+    RadioTarget,
 }
 
 /// A successful match gives the object and its byte length before post-blank.
@@ -66,11 +67,6 @@ impl<'s> Parser<'s, '_> {
         context: Context,
     ) -> Match<'s> {
         match ch {
-            'c' | 's'
-                if context != Context::TableCell && prev.is_none_or(|c| !c.is_alphanumeric()) =>
-            {
-                crate::babel::inline(rest)
-            }
             '*' | '/' | '+' | '~' | '=' => self.emphasis(rest, prev, ch),
             '_' => self
                 .emphasis(rest, prev, ch)
@@ -88,6 +84,22 @@ impl<'s> Parser<'s, '_> {
             }
             '\\' => tex::backslash(rest, self.config),
             '$' => tex::dollar(rest, prev),
+            _ if context == Context::RadioTarget => None,
+            'c' | 's'
+                if context != Context::TableCell && prev.is_none_or(|c| !c.is_alphanumeric()) =>
+            {
+                crate::babel::inline(rest)
+            }
+            '<' if rest.starts_with("<<") => {
+                if let Some(text) = rest.strip_prefix("<<<") {
+                    let value = target_value(text, ">>>")?;
+                    let contents = self.objects(value, Context::RadioTarget);
+                    Some((Kind::RadioTarget { value, contents }, value.len() + 6))
+                } else {
+                    let value = target_value(&rest[2..], ">>")?;
+                    Some((Kind::Target(value), value.len() + 4))
+                }
+            }
             '[' if context != Context::CitationAffix && rest.starts_with("[cite") => {
                 self.citation(rest)
             }
@@ -233,6 +245,12 @@ pub(crate) fn balanced(text: &str, open: char, close: char) -> Option<&str> {
         }
     }
     None
+}
+
+fn target_value<'s>(text: &'s str, closing: &str) -> Option<&'s str> {
+    let (value, tail) = text.split_at(text.find(['<', '>', '\n', '\r'])?);
+    (!value.is_empty() && value.trim_matches([' ', '\t']) == value && tail.starts_with(closing))
+        .then_some(value)
 }
 
 fn statistics_cookie(text: &str) -> Match<'_> {

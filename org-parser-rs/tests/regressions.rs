@@ -373,3 +373,22 @@ fn list_counter_prefix_ignores_case() {
     };
     assert_objects!(contents, [O::Text("item")]);
 }
+
+#[test]
+fn radio_target_parses_only_minimal_markup() {
+    let doc = parse(r"<<<*bold* \alpha [12%] src_a{b} {{{test}}}>>>");
+    let [contents] = exactly(objects!(&doc, O::RadioTarget { contents, .. } => contents));
+    assert_objects!(
+        contents,
+        [
+            O::Bold(_),
+            O::Entity { .. },
+            O::Text(_),
+            O::Subscript(_),
+            O::Text(_)
+        ]
+    );
+    assert!(objects!(&doc, O::StatisticsCookie(_)).is_empty());
+    assert!(objects!(&doc, O::InlineSrcBlock { .. }).is_empty());
+    assert!(objects!(&doc, O::Macro { .. }).is_empty());
+}

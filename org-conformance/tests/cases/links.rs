@@ -5,7 +5,6 @@ mod target_parser {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn double_angles() {
         let doc = parse("<<target>>");
         assert_eq!(objects!(&doc, O::Target(_)).len(), 1);
@@ -17,35 +16,30 @@ mod radio_target_parser {
     use crate::support::*;
 
     #[test]
-    #[ignore = "parser pending"]
     fn plain() {
         let doc = parse("<<<radio>>>");
         assert_eq!(objects!(&doc, O::RadioTarget { .. }).len(), 1);
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn trailing_entity() {
         let doc = parse(r"<<<radio \alpha>>>");
         assert_eq!(objects!(&doc, O::RadioTarget { .. }).len(), 1);
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn leading_entity() {
         let doc = parse(r"<<<\alpha radio>>>");
         assert_eq!(objects!(&doc, O::RadioTarget { .. }).len(), 1);
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn rejects_leading_space() {
         let doc = parse("<<< radio>>>");
         assert!(objects!(&doc, O::RadioTarget { .. }).is_empty());
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn rejects_trailing_space() {
         let doc = parse("<<<radio >>>");
         assert!(objects!(&doc, O::RadioTarget { .. }).is_empty());

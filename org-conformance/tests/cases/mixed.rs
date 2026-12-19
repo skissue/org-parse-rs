@@ -414,7 +414,6 @@ mod context {
     }
 
     #[test]
-    #[ignore = "parser pending"]
     fn macro_touches_target() {
         let doc = parse("<<target>>{{{test}}}");
         let [macro_call] = exactly(objects!(&doc, O::Macro { .. }));
