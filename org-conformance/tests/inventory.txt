@@ -1,0 +1,226 @@
+type getter
+type-p getter
+org-element-property-raw getter
+property getter
+property-2 getter
+parent getter
+properties-resolve getter
+secondary-p 2 | 1 getter 2 getter
+class getter
+map 4 | 1 getter 2 3 4
+ast-map 1 | getter getter 1 getter getter getter getter getter getter
+properties-mapc getter
+properties-map getter
+org-element-create mutation
+put-property mutation
+put-property-2 mutation
+set-contents mutation
+adopt-elements mutation
+extract-element mutation
+insert-before mutation
+set mutation
+copy 1 | 1 1 1 mutation mutation mutation mutation mutation mutation 1
+affiliated-keywords-parser 12 | 1 1 2 3 4 depth 5 6 7 8 8 9 10 11 12
+babel-call-parser 9 | 1 2 3 1 4 5 6 7 8 9
+bold-parser 2
+center-block-parser 4
+citation-parser 10 | 1 2 3 3 4 4 5 5 6 7 8 9 10
+citation-reference-parser 15
+clock-parser 4 | 1 1 1 2 2 2 3 3 3 4 4 4
+code-parser 2
+comment-parser 7
+comment-block-parser 4
+diary-sexp-parser 3
+drawer-parser 4
+dynamic-block-parser 6
+entity-parser 6
+example-block-parser 4
+block-switches 16 | 1 2 3 4 5 5 5 6 6 6 7 7 7 8 8 8 9 10 11 12 3 3 3 1 1 1 13 13 13 14 14 14 15 16
+export-block-parser 5 | 1 1 2 3 4 5
+export-snippet-parser 1
+fixed-width-parser 6 | 1 2 3 4 5 5 6
+footnote-definition-parser 12
+footnote-reference-parser 8
+headline-todo-keyword 7
+headline-tags 10
+headline-comment-keyword 5 | 1 2 2 3 3 4 4 5 5
+headline-archive-tag 4
+headline-properties 5 | 1 1 2 3 4 5
+horizontal-rule-parser 5
+inline-babel-call-parser 6 | 1 2 2 2 2 2 3 4 5 6
+inline-src-block-parser 16
+inlinetask-parser 11 | 1 2 3 4 5 6 6 7 7 8 9 10 10 11
+italic-parser 2
+item-parser 13
+keyword-parser 6
+latex-environment-parser 10
+latex-fragment-parser 19
+line-break-parser 3
+link-parser 23 | 1 2 3 4 5 5 6 7 8 9 10 11 12 13 14 ~15 ~16 17 18 19 20 21 22 23
+macro-parser 6
+node-property 5
+paragraph-parser 15 | 1 2 3 4 5 6 7 8 9 12 13 14 15 15
+plain-list-parser 6
+planning-parser 6
+property-drawer-parser 13
+quote-block-parser 3
+radio-target-parser 5
+section-parser 4
+special-block-parser 8 | 1 2 1 3 4 5 6 7 8
+src-block-parser 4
+statistics-cookie 2
+strike-through-parser 2
+subscript-parser 3
+superscript-parser 3
+table-parser 4
+table-cell-parser 2
+table-row-parser 1
+target-parser 1
+timestamp-parser 24 | 1 2 3 4 5 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24
+underline-parser 5
+verbatim-parser 2
+verse-block-parser 5
+org-data-parser 4 | 1 1 2 3 4
+interpret-data serialization
+org-data-interpreter serialization
+center-block-interpreter serialization
+drawer-interpreter serialization
+dynamic-block-interpreter serialization
+footnote-definition-interpreter serialization
+headline-interpreter serialization
+inlinetask-interpreter serialization
+plain-list-interpreter serialization
+quote-block-interpreter serialization
+special-block-interpreter serialization
+babel-call-interpreter serialization
+clock-interpreter serialization
+comment-interpreter serialization
+comment-block-interpreter serialization
+diary-sexp serialization
+example-block-interpreter serialization
+export-block-interpreter serialization
+fixed-width-interpreter serialization
+horizontal-rule-interpreter serialization
+keyword-interpreter serialization
+latex-environment-interpreter serialization
+planning-interpreter serialization
+property-drawer-interpreter serialization
+src-block-interpreter serialization
+table-interpreter serialization
+timestamp-interpreter 2 | output output output output output output output output output output output output output output output output 1 1 1 1 1 1 1 2 2 2 2 2 2 2 output output output output output output output output output output output output output output output output output output output
+verse-block-interpreter serialization
+bold-interpreter serialization
+citation-interpreter serialization
+code-interpreter serialization
+entity-interpreter serialization
+export-snippet-interpreter serialization
+footnote-reference-interpreter serialization
+inline-babel-call-interpreter serialization
+inline-src-block-interpreter serialization
+italic-interpreter serialization
+latex-fragment-interpreter serialization
+line-break-interpreter serialization
+link-interpreter serialization
+macro-interpreter serialization
+radio-target-interpreter serialization
+statistics-cookie-interpreter serialization
+strike-through-interpreter serialization
+subscript-interpreter serialization
+superscript-interpreter serialization
+target-interpreter serialization
+underline-interpreter serialization
+verbatim-interpreter serialization
+granularity 1 | depth depth depth depth depth depth depth 1
+secondary-string-parsing 4 | depth depth depth 1 depth 4
+parse-buffer-visible visibility
+parent-property 4 | 1 1 2 2 3 3
+normalize-contents mutation
+at-point 12 | 1 1 1 2 3 4 5 6 7 8 9 10 11 12 12 12
+context 19 | 1 2 3 4 5 6 6 7 8 9 10 11 12 13 1 14 15 16 17 18 19
+lineage 1 | 1 1 1 1 1 1
+lineage-map 1 | 1 1 1 1
+property-inherited getter
+cache-map 2
+cache 23 | ~1 ~2 ~3 ~4 ~5 ~6 ~7 ~8 9 9 ~10 ~11 ~11 ~11 ~11 ~12 ~14 13 13 ~14 ~15 ~16 17 ~18 ~18 ~19 ~20 ~22 21 21 21 ~22 ~22 ~23
+cache-affiliated 2 | 1 ~2
+cache-table 3 | ~1 ~2 ~3
+cache-headline 9 | ~1 ~2 ~3 ~4 ~5 ~6 ~7 ~8 ~9
+cache-ignored-locals cache
+cache-get-key cache
+test-ob/multi-line-header-regexp 2 test-ob.el | api ~1 ~1 ~2
+test-ob/src-block-regexp 5 test-ob.el | ~1 ~2 ~1 ~1 ~1 ~1 ~3 ~4 ~5
+test-ob/get-src-block-info-language 1 test-ob.el | ~1
+test-ob/get-src-block-info-body 1 test-ob.el | ~1
+test-ob/get-src-block-info-tangle 1 test-ob.el | ~1
+test-ob/org-babel-examplify-region-block 1 test-ob.el | ~1 ~1 ~1
+test-org-link/unescape 12 test-ol.el | ~1 ~2 ~3 ~4 ~5 ~6 ~7 ~8 ~9 ~10 ~11 ~12
+test-org-link/update-radio-target-regexp 2 test-ol.el | ~1 ~2
+test-org-link/plain-link-re 19 test-ol.el
+test-org-cite/inside-footnote-p 8 test-oc.el | 1 2 3 4 5 6 1 7 2 8
+test-org-cite/get-references 6 test-oc.el | 1 1 2 3 3 3 4 5 6 2 2
+test-org-cite/key-boundaries 5 test-oc.el
+test-org-cite/main-affixes 9 test-oc.el
+test-org-cite/list-citations 9 test-oc.el
+test-org-cite/list-keys 5 test-oc.el
+test-org-cite/key-number 3 test-oc.el | 1 2 3 3
+test-org-cite/parse-elements 4 test-oc.el
+test-org-cite/parse-objects 5 test-oc.el | 1 2 3 ~4 ~5
+test-org-lint/orphaned-affiliated-keywords 1 test-org-lint.el
+test-org-lint/missing-language-in-src-block 1 test-org-lint.el
+test-org-lint/missing-backend-in-export-block 1 test-org-lint.el
+test-org-lint/invalid-babel-call-block 2 test-org-lint.el
+test-org-lint/obsolete-properties-drawer 7 test-org-lint.el
+test-org-lint/misplaced-planning-info 3 test-org-lint.el
+test-org-lint/incomplete-drawer 3 test-org-lint.el
+test-org-lint/indented-diary-sexp 2 test-org-lint.el
+test-org-lint/invalid-block 2 test-org-lint.el
+test-org-lint/invalid-keyword-syntax 2 test-org-lint.el
+test-org/spurious-colons 3 test-org-lint.el
+test-org-lint/incomplete-citation 3 test-org-lint.el
+test-org-list/list-ending 3 test-org-list.el
+test-org-list/at-radio-list-p 8 test-org-list.el
+test-org-macro/extract-arguments 6 test-org-macro.el | ~1 ~2 ~3 ~4 ~5 ~6
+test-org-src/preserve-syntax-table 1 test-org-src.el | editor editor editor editor editor editor editor 1 editor editor editor editor editor editor
+test-org-table/org-at-TBLFM-p 1 test-org-table.el | 1 1 1
+test-org-table/org-table-TBLFM-begin 1 test-org-table.el | 1 1 1 1
+test-org-table/org-table-TBLFM-begin-for-multiple-TBLFM-lines 1 test-org-table.el | 1 1 1 1 1
+test-org-table/org-table-TBLFM-begin-for-pultiple-TBLFM-lines-blocks 1 test-org-table.el | 1 1 1 1 1 1 1 1 1
+test-org/org-parse-time-string 4 test-org.el | 1 2 3 4 4
+test-org/at-property-p 2 test-org.el
+test-org/at-property-drawer-p 4 test-org.el | 1 2 2 3 4
+test-org/get-property-block 7 test-org.el | 1 2 3 4 5 6 7 mutation mutation mutation
+test-org/get-heading 10 test-org.el | 1 2 3 4 5 6 3 6 3 6 7 4 1 8 5 1 9 10 10 10 10 10
+test-org/in-commented-heading-p 4 test-org.el | 1 2 3 4 2
+test-org/in-archived-heading-p 3 test-org.el | 1 2 2 3
+test-org/map-entries 3 test-org.el | 1 1 1 api api api api api api api api api api api api api api api api api api api api api mutation mutation 2 2 2 mutation 3
+test-org/set-regexps-and-options 5 test-org.el | api api api api api api api api api api api api api api api api api api api api api api api api api api api ~1 ~2 ~3 ~4 ~5 api
+test-org/collect-keywords 1 test-org.el
+test-org/open-at-point/radio-target 1 test-org.el
+test-org/open-at-point/radio-target-shadowed 1 test-org.el
+test-org/at-planning-p 6 test-org.el
+test-org/get-tags 10 test-org.el | 1 2 ~3 ~3 4 5 inherited 6 6 6 6 7 7 7 7 7 8 1 ~9 10
+test-org/at-timestamp-p 15 test-org.el | 1 2 1 1 1 1 1 3 3 4 1 5 6 7 7 7 8 8 9 9 10 10 11 11 11 12 12 13 13 14 14 15
+test-org/timestamp-has-time-p 2 test-org.el
+test-org/get-repeat 7 test-org.el | 1 2 3 4 5 6 6 7
+test-org/timestamp-split-range 4 test-org.el | 1 2 1 2 3 4
+test-org/timestamp-from-string 4 test-org.el | 1 api 2 3 4
+test-org/priority-parsing 3 test-org.el | ~1 ~2 ~3
+test-org/org-heading-components 3 test-org.el
+test-org-export/read-attribute 7 test-ox.el
+test-org-export/get-caption 2 test-ox.el | 1 1 2
+test-org-export/export-block 1 test-ox.el | 1 1
+test-org-export/export-snippet 2 test-ox.el | 1 1 2
+test-org-export/get-footnote-number 6 test-ox.el | 1 2 3 4 5 6 6
+test-org-export/get-footnote-definition 7 test-ox.el
+test-org-export/footnotes 2 test-ox.el | 1 output output output output output output output output output output output 2 output output
+test-org-export/get-optional-title 2 test-ox.el
+test-org-export/get-tags 4 test-ox.el
+test-org-export/get-node-property 3 test-ox.el
+test-org-export/inline-image-p 1 test-ox.el
+test-org-export/insert-image-links 1 test-ox.el | 1 mutation mutation mutation mutation output output output
+test-org-export/resolve-radio-link 7 test-ox.el
+test-org-export/table-row-group 3 test-ox.el
+test-org-export/get-table-cell-at 3 test-ox.el
+test-org-export/collect-headlines 10 test-ox.el | 1 1 2 2 3 4 5 6 7 8 9 10
+test-org-export/get-next-element 8 test-ox.el | 1 2 3 4 5 6 7 8 8
+test-org-export/get-previous-element 8 test-ox.el | 1 2 3 4 5 6 7 8 8
