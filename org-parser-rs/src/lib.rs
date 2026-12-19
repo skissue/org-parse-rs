@@ -37,12 +37,13 @@ impl Default for Config {
 
 impl Config {
     pub fn parse<'s>(&self, source: &'s str) -> Document<'s> {
-        Parser {
+        let mut parser = Parser {
             source,
             config: self,
-            todos: outline::todo_keywords(source),
-        }
-        .document()
+            todos: Vec::new(),
+        };
+        parser.read_settings();
+        parser.document()
     }
 }
 

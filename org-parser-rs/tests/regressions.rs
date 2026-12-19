@@ -102,6 +102,71 @@ fn literal_blocks_do_not_set_todo_keywords() {
 }
 
 #[test]
+fn incomplete_source_in_a_drawer_cannot_hide_a_later_keyword() {
+    let doc =
+        parse(":DRAWER:\n#+begin_src org\n:END:\n#+TODO: WAIT | DONE\n#+end_src\n* WAIT test");
+    let heading = &doc.headings[0].heading;
+    assert_eq!(heading.todo.unwrap().keyword, "WAIT");
+    assert_eq!(heading.raw_title, "test");
+}
+
+#[test]
+fn latex_environments_do_not_set_todo_keywords() {
+    let doc = parse("\\begin{env}\n#+TODO: WAIT | DONE\n\\end{env}\n* WAIT test");
+    assert!(doc.headings[0].heading.todo.is_none());
+}
+
+#[test]
+fn latex_closers_can_follow_text_on_any_line() {
+    let doc = parse("\\begin{equation*}x\\end{equation*}\nText\n\\BEGIN{env}\ny \\end{Env}");
+    let section = doc.preamble.unwrap();
+    let [first, middle, last] = &section.elements[..] else {
+        panic!()
+    };
+    assert!(matches!(
+        first.kind,
+        ElementKind::LatexEnvironment("\\begin{equation*}x\\end{equation*}\n")
+    ));
+    assert!(matches!(middle.kind, ElementKind::Paragraph(_)));
+    assert!(matches!(
+        last.kind,
+        ElementKind::LatexEnvironment("\\BEGIN{env}\ny \\end{Env}")
+    ));
+}
+
+#[test]
+fn babel_arguments_can_span_lines_but_value_is_the_first_line() {
+    let doc = parse("#+CALL: f(x=1,\n y=2) :results raw\nAfter");
+    let section = doc.preamble.unwrap();
+    let ElementKind::BabelCall {
+        value,
+        call: Some(call),
+    } = &section.elements[0].kind
+    else {
+        panic!()
+    };
+    assert_eq!(*value, "f(x=1,");
+    assert_eq!(call.arguments, "x=1,\n y=2");
+    assert_eq!(call.end_header, Some(":results raw"));
+    assert_eq!(section.elements[0].post_blank, 1);
+    assert_eq!(&doc.source[section.elements[1].span.clone()], "After");
+}
+
+#[test]
+fn babel_headers_do_not_extend_the_keyword_name() {
+    let doc = parse("#+CALL:f[:results output](x=1)");
+    let section = doc.preamble.unwrap();
+    let ElementKind::BabelCall {
+        call: Some(call), ..
+    } = &section.elements[0].kind
+    else {
+        panic!()
+    };
+    assert_eq!(call.inside_header, Some(":results output"));
+    assert_eq!(call.arguments, "x=1");
+}
+
+#[test]
 fn headline_limits_block_lookahead_inside_a_paragraph() {
     let doc = parse("Text\n#+BEGIN_SRC lang\n* H\n#+END_SRC");
     let section = doc.preamble.unwrap();

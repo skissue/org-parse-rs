@@ -5,7 +5,7 @@ use crate::{
 mod blocks;
 mod keywords;
 
-pub(crate) use blocks::literal_block_len;
+pub(crate) use keywords::keyword;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Position {
@@ -54,7 +54,12 @@ impl<'s> Parser<'s, '_> {
                 });
             let tail = &body[len..];
             let after = skip_blank(tail);
-            let post_blank = tail[..tail.len() - after.len()]
+            let blank_start = if matches!(kind, Kind::BabelCall { .. }) {
+                first_line(body).len()
+            } else {
+                len
+            };
+            let post_blank = body[blank_start..body.len() - after.len()]
                 .split_inclusive('\n')
                 .count();
             position = match kind {
@@ -93,24 +98,20 @@ impl<'s> Parser<'s, '_> {
         if trimmed.starts_with("-----") && trimmed.bytes().all(|b| b == b'-') {
             return Some((Kind::HorizontalRule, line.len()));
         }
-        if trimmed.starts_with("\\begin{") {
+        if trimmed.starts_with('\\') {
             return blocks::latex_environment(text, trimmed);
         }
         if let Some(block) = blocks::named_block(text, trimmed) {
             return Some((self.block(&block), block.len));
         }
-        if let Some((key, value)) = keywords::keyword(line) {
+        if trimmed.starts_with("#+")
+            && let Some(call) = crate::babel::call(text)
+        {
+            return Some(call);
+        }
+        if let Some((key, value)) = keyword(line) {
             if key.eq_ignore_ascii_case("BEGIN") {
                 return self.dynamic_block(text, value);
-            }
-            if key.eq_ignore_ascii_case("CALL") {
-                return Some((
-                    Kind::BabelCall {
-                        value,
-                        call: crate::babel::call(value),
-                    },
-                    line.len(),
-                ));
             }
             return Some((
                 Kind::Keyword {

@@ -1,4 +1,4 @@
-use crate::{Call, ObjectKind, inline::balanced};
+use crate::{Call, ElementKind, ObjectKind, first_line, inline::balanced};
 
 fn header(text: &str) -> Option<(Option<&str>, &str)> {
     if !text.starts_with('[') {
@@ -27,11 +27,33 @@ fn call_prefix(text: &str) -> Option<(Call<'_>, &str)> {
     ))
 }
 
-pub(crate) fn call(text: &str) -> Option<Call<'_>> {
-    let (mut call, tail) = call_prefix(text)?;
-    let tail = tail.trim();
-    call.end_header = (!tail.is_empty()).then_some(tail);
-    Some(call)
+pub(crate) fn call(text: &str) -> Option<(ElementKind<'_>, usize)> {
+    let (prefix, rest) = text
+        .trim_start_matches([' ', '\t'])
+        .split_at_checked("#+CALL:".len())?;
+    if !prefix.eq_ignore_ascii_case("#+CALL:") {
+        return None;
+    }
+    let rest = rest.trim_start_matches([' ', '\t']);
+    let value = first_line(rest).trim_end_matches([' ', '\t', '\n']);
+    let (name, tail) = rest.split_at(rest.find(['[', ']', '(', ')', '\n']).unwrap_or(rest.len()));
+    let (inside_header, tail) = header(tail).unwrap_or((None, tail));
+    let (arguments, tail) = match balanced(tail, '(', ')') {
+        Some(group) => (&group[1..group.len() - 1], &tail[group.len()..]),
+        None => ("", tail),
+    };
+    let last_line = first_line(tail);
+    let end = last_line.trim();
+    let call = (!name.is_empty()).then_some(Call {
+        name,
+        inside_header,
+        arguments,
+        end_header: (!end.is_empty()).then_some(end),
+    });
+    Some((
+        ElementKind::BabelCall { value, call },
+        text.len() - tail.len() + last_line.len(),
+    ))
 }
 
 pub(crate) fn inline(text: &str) -> Option<(ObjectKind<'_>, usize)> {

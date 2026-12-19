@@ -1,7 +1,7 @@
 use super::marked_line;
 use crate::{Affiliated, AffiliatedKind as Kind, Context, Parser, first_line};
 
-pub(super) fn keyword(line: &str) -> Option<(&str, &str)> {
+pub(crate) fn keyword(line: &str) -> Option<(&str, &str)> {
     let rest = line.trim_start_matches([' ', '\t']).strip_prefix("#+")?;
     let colon = rest.split([' ', '\t']).next()?.rfind(':')?;
     (colon != 0).then(|| {

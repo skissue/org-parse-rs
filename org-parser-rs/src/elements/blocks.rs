@@ -33,22 +33,6 @@ pub(super) fn named_block<'s>(text: &'s str, line: &'s str) -> Option<Block<'s>>
     })
 }
 
-// The document settings pass runs before the outline has bounded each section.
-pub(crate) fn literal_block_len(text: &str, line: &str) -> Option<usize> {
-    let block = named_block(text, line)?;
-    if !matches!(
-        block.name.to_ascii_uppercase().as_str(),
-        "EXAMPLE" | "SRC" | "COMMENT" | "EXPORT" | "VERSE"
-    ) || block
-        .contents
-        .lines()
-        .any(|s| s.starts_with('*') && s.trim_start_matches('*').starts_with(' '))
-    {
-        return None;
-    }
-    Some(block.len)
-}
-
 impl<'s> Parser<'s, '_> {
     pub(super) fn block(&self, block: &Block<'s>) -> Kind<'s> {
         let Block {
@@ -186,15 +170,25 @@ fn switches(text: &str) -> (Switches<'_>, Option<&str>) {
 }
 
 pub(super) fn latex_environment<'s>(text: &'s str, line: &str) -> Match<'s> {
-    let (name, tail) = line.strip_prefix("\\begin{")?.split_once('}')?;
-    if name.is_empty() || !name.chars().all(|c| c.is_alphanumeric() || c == '*') {
+    let (prefix, rest) = line.split_at_checked("\\begin{".len())?;
+    if !prefix.eq_ignore_ascii_case("\\begin{") {
+        return None;
+    }
+    let (name, _) = rest.split_once('}')?;
+    if name.is_empty() || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'*') {
         return None;
     }
     let closer = format!("\\end{{{name}}}");
-    let len = if !name.contains('*') && tail.ends_with(&closer) {
-        crate::first_line(text).len()
-    } else {
-        delimited(text, |s| s == closer)?.1
-    };
-    Some((Kind::LatexEnvironment(&text[..len]), len))
+    let mut len = 0;
+    for line in text.split_inclusive('\n') {
+        len += line.len();
+        let line = line.trim_end_matches([' ', '\t', '\n']);
+        if line
+            .get(line.len().saturating_sub(closer.len())..)
+            .is_some_and(|s| s.eq_ignore_ascii_case(&closer))
+        {
+            return Some((Kind::LatexEnvironment(&text[..len]), len));
+        }
+    }
+    None
 }

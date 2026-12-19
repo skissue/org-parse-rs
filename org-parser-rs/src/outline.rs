@@ -1,59 +1,13 @@
-use crate::elements::{Position, literal_block_len};
+use crate::elements::{Position, keyword};
 use crate::{
-    Context, Document, ElementKind, Heading, Headline, Parser, Section, Todo, first_line,
-    skip_blank,
+    Context, Document, Element, ElementKind, Heading, Headline, Parser, Section, Todo, skip_blank,
 };
 use std::{iter::Peekable, num::NonZeroUsize};
 
-pub(super) fn todo_keywords(mut source: &str) -> Vec<Todo<'_>> {
-    let mut todos = Vec::new();
-    while !source.is_empty() {
-        let line = first_line(source);
-        if let Some(len) = literal_block_len(source, line.trim()) {
-            source = &source[len..];
-            continue;
-        }
-        source = &source[line.len()..];
-        let Some((key, value)) = line
-            .trim_start()
-            .strip_prefix("#+")
-            .and_then(|s| s.split_once(':'))
-        else {
-            continue;
-        };
-        if !["TODO", "SEQ_TODO", "TYP_TODO"]
-            .iter()
-            .any(|k| key.eq_ignore_ascii_case(k))
-        {
-            continue;
-        }
-        let mut done = false;
-        let mut words = value.split_ascii_whitespace().peekable();
-        while let Some(word) = words.next() {
-            if word == "|" {
-                done = true;
-            } else {
-                let keyword = word.split('(').next().unwrap();
-                todos.push(Todo {
-                    keyword,
-                    done: done || words.peek().is_none(),
-                });
-            }
-        }
-    }
-    if todos.is_empty() {
-        todos.extend([
-            Todo {
-                keyword: "TODO",
-                done: false,
-            },
-            Todo {
-                keyword: "DONE",
-                done: true,
-            },
-        ]);
-    }
-    todos
+fn todo_key(key: &str) -> bool {
+    ["TODO", "SEQ_TODO", "TYP_TODO"]
+        .iter()
+        .any(|k| key.eq_ignore_ascii_case(k))
 }
 
 fn level(line: &str) -> Option<NonZeroUsize> {
@@ -87,15 +41,84 @@ fn priority(text: &str) -> (Option<usize>, &str) {
 }
 
 impl<'s> Parser<'s, '_> {
+    // A setting anywhere in the buffer can change the first headline. Only
+    // pre-parse sections with a candidate, using the normal container bounds.
+    pub(super) fn read_settings(&mut self) {
+        let mut start = 0;
+        let mut end = 0;
+        let mut candidate = false;
+        for line in self.source.split_inclusive('\n').chain([""]) {
+            if line.is_empty() || self.headline_level(line).is_some() {
+                let position = if start == 0 {
+                    Position::Preamble
+                } else {
+                    Position::Heading
+                };
+                if candidate && let Some(section) = self.section(&self.source[start..end], position)
+                {
+                    self.collect_settings(&section.elements);
+                }
+                candidate = false;
+                start = end + line.len();
+            } else if keyword(line).is_some_and(|(key, _)| todo_key(key)) {
+                candidate = true;
+            }
+            end += line.len();
+        }
+        if self.todos.is_empty() {
+            self.todos.extend([
+                Todo {
+                    keyword: "TODO",
+                    done: false,
+                },
+                Todo {
+                    keyword: "DONE",
+                    done: true,
+                },
+            ]);
+        }
+    }
+
+    fn collect_settings(&mut self, elements: &[Element<'s>]) {
+        use ElementKind as E;
+        for element in elements {
+            match &element.kind {
+                E::Keyword { key, value } if todo_key(key) => {
+                    let mut done = false;
+                    let mut words = value.split_ascii_whitespace().peekable();
+                    while let Some(word) = words.next() {
+                        if word == "|" {
+                            done = true;
+                        } else {
+                            self.todos.push(Todo {
+                                keyword: word.split('(').next().unwrap(),
+                                done: done || words.peek().is_none(),
+                            });
+                        }
+                    }
+                }
+                E::CenterBlock(body)
+                | E::QuoteBlock(body)
+                | E::Drawer { body, .. }
+                | E::DynamicBlock { body, .. }
+                | E::SpecialBlock { body, .. }
+                | E::InlineTask {
+                    body: Some(body), ..
+                } => self.collect_settings(&body.elements),
+                _ => {}
+            }
+        }
+    }
+
+    fn headline_level(&self, line: &str) -> Option<NonZeroUsize> {
+        level(line).filter(|n| n.get() < self.config.inline_task_min_level)
+    }
+
     pub(super) fn document(&self) -> Document<'s> {
         let mut outline = self
             .source
             .split_inclusive('\n')
-            .filter_map(|line| {
-                let level = level(line)?;
-                (level.get() < self.config.inline_task_min_level)
-                    .then(|| (self.span(line).start, level))
-            })
+            .filter_map(|line| Some((self.span(line).start, self.headline_level(line)?)))
             .peekable();
         let end = outline
             .peek()
