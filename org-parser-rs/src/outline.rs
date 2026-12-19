@@ -72,7 +72,7 @@ fn split_tags<'s>(line: &str, rest: &'s str) -> (&'s str, Option<&'s str>) {
 struct Discovery<'s> {
     titles: Vec<&'s str>,
     targets: Vec<&'s str>,
-    // From the bracket link's start through the end of its sibling group.
+    // Positions where asking for the context expands this bracket link.
     probes: Option<Vec<(Range<usize>, Cow<'s, str>)>>,
 }
 
@@ -188,16 +188,28 @@ impl<'s> Parser<'s, '_> {
 
     fn visit_objects(&mut self, objects: &mut [Object<'s>], pass: &mut Pass<'_, '_, 's>) {
         use ObjectKind as O;
-        let mut pending = vec![objects.iter_mut()];
-        while let Some(siblings) = pending.last_mut() {
+        let mut pending = vec![(objects.iter_mut(), None::<Range<usize>>)];
+        while let Some((siblings, eager)) = pending.last_mut() {
             let Some(object) = siblings.next() else {
                 pending.pop();
                 continue;
             };
+            // Normally the context lexer sees an object on its way to any
+            // later sibling. An eagerly parsed affix inherits its owner's range.
+            let eager = eager.clone();
+            let probe_range = || {
+                eager.clone().unwrap_or_else(|| {
+                    let end = siblings
+                        .as_slice()
+                        .last()
+                        .map_or(object.span.end, |last| last.span.end);
+                    object.span.start..end
+                })
+            };
             match &mut object.kind {
                 O::RadioTarget { value, contents } => match pass {
-                    Pass::Settings(discovery) => discovery.targets.push(value),
-                    Pass::Links(_) => pending.push(contents.iter_mut()),
+                    Pass::Settings(discovery) if eager.is_none() => discovery.targets.push(value),
+                    _ => pending.push((contents.iter_mut(), eager)),
                 },
                 O::Bold(children)
                 | O::Italic(children)
@@ -209,7 +221,7 @@ impl<'s> Parser<'s, '_> {
                     definition: Some(children),
                     ..
                 } => {
-                    pending.push(children.iter_mut());
+                    pending.push((children.iter_mut(), eager));
                 }
                 O::Link(link) => {
                     match pass {
@@ -217,33 +229,30 @@ impl<'s> Parser<'s, '_> {
                             if link.format == LinkFormat::Bracket
                                 && let Some(probes) = &mut discovery.probes
                             {
-                                let end = siblings
-                                    .as_slice()
-                                    .last()
-                                    .map_or(object.span.end, |last| last.span.end);
-                                probes
-                                    .push((object.span.start..end, std::mem::take(&mut link.raw)));
+                                probes.push((probe_range(), std::mem::take(&mut link.raw)));
                             }
                         }
                         Pass::Links(_) => self.resolve_link(link),
                     }
-                    pending.push(link.contents.iter_mut());
+                    pending.push((link.contents.iter_mut(), eager));
                 }
-                // Citation affixes don't define radio targets. Org parses
-                // both common affixes before the individual references.
+                // Org parses both common affixes when it recognizes the
+                // citation, then each reference's affixes when it reaches it.
                 O::Citation {
                     prefix,
                     suffix,
                     contents,
                     ..
-                } if matches!(pass, Pass::Links(_)) => {
-                    pending.push(contents.iter_mut());
-                    pending.push(suffix.iter_mut());
-                    pending.push(prefix.iter_mut());
+                } => {
+                    let scope = Some(probe_range());
+                    pending.push((contents.iter_mut(), eager));
+                    pending.push((suffix.iter_mut(), scope.clone()));
+                    pending.push((prefix.iter_mut(), scope));
                 }
                 O::CitationReference { prefix, suffix, .. } => {
-                    pending.push(suffix.iter_mut());
-                    pending.push(prefix.iter_mut());
+                    let scope = Some(probe_range());
+                    pending.push((suffix.iter_mut(), scope.clone()));
+                    pending.push((prefix.iter_mut(), scope));
                 }
                 _ => {}
             }

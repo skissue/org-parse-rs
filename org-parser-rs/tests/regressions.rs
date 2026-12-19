@@ -939,14 +939,78 @@ fn radio_discovery_enters_enclosing_markup_after_loading_all_definitions() {
     assert_eq!(paths, ["good/b", "good/", "good/a"]);
 }
 
+// The first expansion of [[i]] disables the identity template. The paths
+// distinguish a failure during discovery from one during the full parse.
+#[track_caller]
+fn assert_abbreviation_paths(body: &str, expected: &[&str]) {
+    let source = format!("#+LINK: i file:good/%s\n#+LINK: i https://x/%(identity)\n{body}");
+    let doc = parse(&source);
+    let paths = objects!(&doc, O::Link(link) => link.path.as_ref());
+    assert_eq!(paths, expected);
+}
+
 #[test]
 fn radio_discovery_skips_links_in_neighboring_markup_and_after_the_target() {
-    let doc = parse(concat!(
-        "#+LINK: i file:good/%s\n#+LINK: i https://x/%(identity)\n",
+    assert_abbreviation_paths(
         "[[i:b]] *[[i]]* <<<r>>> [[i]] [[i:a]]",
-    ));
-    let paths = objects!(&doc, O::Link(link) => link.path.as_ref());
-    assert_eq!(paths, ["//x/b", "i", "good/", "good/a"]);
+        &["//x/b", "i", "good/", "good/a"],
+    );
+}
+
+#[test]
+fn radio_discovery_expands_a_common_prefix_when_skipping_a_citation() {
+    assert_abbreviation_paths(
+        "[[i:b]] [cite:*[[i]]*;@x] <<<r>>> [[i:a]]",
+        &["good/b", "good/", "good/a"],
+    );
+}
+
+#[test]
+fn radio_discovery_skips_a_reference_prefix_outside_the_citation() {
+    assert_abbreviation_paths(
+        "[[i:b]] [cite:*[[i]]* @x] <<<r>>> [[i:a]]",
+        &["//x/b", "i", "good/a"],
+    );
+}
+
+#[test]
+fn radio_discovery_expands_a_common_suffix_before_entering_a_reference() {
+    assert_abbreviation_paths(
+        "[[i:b]] [cite:@x <<<r>>>;*[[i]]*] [[i:a]] r",
+        &["good/b", "good/", "good/a"],
+    );
+}
+
+#[test]
+fn radio_discovery_expands_the_whole_current_reference() {
+    assert_abbreviation_paths(
+        "[[i:b]] [cite:@x <<<r>>> *[[i]]*] [[i:a]] r",
+        &["good/b", "good/", "good/a"],
+    );
+}
+
+#[test]
+fn radio_discovery_expands_affixes_of_earlier_references() {
+    assert_abbreviation_paths(
+        "[[i:b]] [cite:@x *[[i]]*;@y <<<r>>>] [[i:a]] r",
+        &["good/b", "good/", "good/a"],
+    );
+}
+
+#[test]
+fn radio_discovery_skips_affixes_of_later_references() {
+    assert_abbreviation_paths(
+        "[[i:b]] [cite:@x <<<r>>>;@y *[[i]]*] [[i:a]] r",
+        &["//x/b", "i", "good/a"],
+    );
+}
+
+#[test]
+fn radio_discovery_does_not_enter_references_from_the_common_suffix() {
+    assert_abbreviation_paths(
+        "[[i:b]] [cite:@x *[[i]]*;@y;<<<r>>>] [[i:a]] r",
+        &["//x/b", "i", "good/a"],
+    );
 }
 
 #[test]
@@ -962,12 +1026,10 @@ fn radio_discovery_checks_candidates_even_in_code() {
 
 #[test]
 fn radio_discovery_ignores_invalid_candidates_and_other_paragraphs() {
-    let doc = parse(concat!(
-        "#+LINK: i file:good/%s\n#+LINK: i https://x/%(identity)\n",
+    assert_abbreviation_paths(
         "[[i:b]] [[i]] ~<<< r>>>~\n\n<<<r>>> [[i:a]]",
-    ));
-    let paths = objects!(&doc, O::Link(link) => link.path.as_ref());
-    assert_eq!(paths, ["//x/b", "i", "good/a"]);
+        &["//x/b", "i", "good/a"],
+    );
 }
 
 #[test]
