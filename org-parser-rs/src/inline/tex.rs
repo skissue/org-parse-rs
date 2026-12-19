@@ -1,5 +1,6 @@
 use super::{Kind, Match};
 use crate::Config;
+use crate::syntax::{dollar_boundary, is_letter};
 use std::{collections::HashSet, sync::LazyLock};
 
 static ENTITIES: LazyLock<HashSet<&str>> = LazyLock::new(|| {
@@ -39,7 +40,7 @@ pub(super) fn backslash<'s>(text: &'s str, config: &Config) -> Match<'s> {
     .find(|n| rest.starts_with(n))
     .map_or(&rest[..letters], |n| &rest[..n.len()]);
     let tail = &rest[name.len()..];
-    if !tail.starts_with(char::is_alphabetic)
+    if !tail.starts_with(is_letter)
         && (config.entities.iter().any(|s| s == name)
             || config.builtin_entities && ENTITIES.contains(name))
     {
@@ -74,8 +75,7 @@ pub(super) fn dollar(text: &str, prev: Option<char>) -> Match<'_> {
         if prev == Some('$')
             || body.starts_with([' ', '\t', '\n', ',', '.', ';'])
             || body.ends_with([' ', '\t', '\n', ',', '.'])
-            || tail
-                .starts_with(|c: char| !c.is_whitespace() && !"!\"#'(),.:;<>?@[]^`{}".contains(c))
+            || !tail.chars().next().is_none_or(dollar_boundary)
         {
             return None;
         }

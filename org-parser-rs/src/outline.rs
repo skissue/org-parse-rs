@@ -1,7 +1,8 @@
 use crate::elements::{Position, keyword};
+use crate::syntax::{case_fold, is_alnum};
 use crate::{
     AffiliatedKind, Context, Document, Element, ElementKind, Heading, Headline, Object, ObjectKind,
-    Parser, RowKind, Section, Table, Todo, skip_blank, syntax::case_fold,
+    Parser, RowKind, Section, Table, Todo, skip_blank,
 };
 use std::{cmp::Reverse, iter::Peekable, num::NonZeroUsize};
 
@@ -320,13 +321,12 @@ impl<'s> Parser<'s, '_> {
         let mut tags = Vec::new();
         let last = rest.rsplit([' ', '\t']).next().unwrap();
         if let Some(group) = last.strip_prefix(':').and_then(|s| s.strip_suffix(':'))
+            && !group.is_empty()
             && line
                 .trim_end_matches([' ', '\t'])
                 .strip_suffix(last)
                 .is_some_and(|s| s.ends_with([' ', '\t']))
-            && group
-                .chars()
-                .all(|c| c.is_alphanumeric() || "_@#%:".contains(c))
+            && group.chars().all(|c| is_alnum(c) || "_@#%:".contains(c))
         {
             tags.extend(group.split(':'));
             rest = rest[..rest.len() - last.len()].trim_end_matches([' ', '\t']);

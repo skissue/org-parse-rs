@@ -1,5 +1,5 @@
 use super::{Context::CitationAffix, Kind, Match, Object, Parser, square_group};
-use crate::syntax::is_word;
+use crate::syntax::{is_alnum, is_word};
 use std::ops::Range;
 
 fn next_key(text: &str) -> Option<Range<usize>> {
@@ -22,11 +22,7 @@ impl<'s> Parser<'s, '_> {
             None
         } else {
             let style = style.strip_prefix('/')?;
-            if style.is_empty()
-                || !style
-                    .chars()
-                    .all(|c| c.is_alphanumeric() || "/_-".contains(c))
-            {
+            if style.is_empty() || !style.chars().all(|c| is_alnum(c) || "/_-".contains(c)) {
                 return None;
             }
             Some(style)

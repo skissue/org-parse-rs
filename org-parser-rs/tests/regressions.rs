@@ -696,3 +696,77 @@ fn only_ascii_spaces_in_a_radio_target_match_variable_whitespace() {
         ["a \tb", "a  \tb", "a\t \tb", "a\t\tb", "a\tc", "d \t e"]
     );
 }
+
+#[test]
+fn emphasis_and_scripts_use_org_whitespace_and_alphanumerics() {
+    let doc =
+        parse("X\u{200b}~[[link]]~ y\u{2028}~[[other]]~ A\u{200b}^x B\u{2028}^y C_z\u{301} D^²");
+    let [code] = exactly(objects!(&doc, O::Code(value) => *value));
+    let [link] = exactly(objects!(&doc, O::Link(link) => link));
+    assert_eq!(code, "[[link]]");
+    assert_eq!(link.path, "other");
+    let [sup] = exactly(objects!(&doc, O::Superscript(children) => children));
+    let [sub] = exactly(objects!(&doc, O::Subscript(children) => children));
+    assert_objects!(sup, [O::Text("y")]);
+    assert_objects!(sub, [O::Text("z\u{301}")]);
+}
+
+#[test]
+fn emphasis_requires_nonspace_inner_edges_and_a_valid_closer() {
+    let doc = parse("*a*\u{200b} *\u{200b}q*\n\n*y*\u{2028}\n\n*\u{2028}ok*\n\n*no\u{200b}*");
+    let [first, second] = exactly(objects!(&doc, O::Bold(children) => children));
+    assert_objects!(first, [O::Text("a")]);
+    assert_objects!(second, [O::Text("\u{2028}ok")]);
+}
+
+#[test]
+fn a_backslash_starts_a_subscript_but_not_a_superscript() {
+    let doc = parse(r"x_\alpha x^\beta x^+\gamma");
+    let [paragraph] = exactly(elements!(&doc, E::Paragraph(children) => children));
+    assert_objects!(
+        paragraph,
+        [
+            O::Text("x"),
+            O::Subscript(_),
+            O::Text("x^"),
+            O::Entity { name: "beta", .. },
+            O::Text("x"),
+            O::Superscript(_)
+        ]
+    );
+    let [sub] = exactly(objects!(&doc, O::Subscript(children) => children));
+    let [sup] = exactly(objects!(&doc, O::Superscript(children) => children));
+    assert_objects!(sub, [O::Entity { name: "alpha", .. }]);
+    assert_objects!(sup, [O::Text("+"), O::Entity { name: "gamma", .. }]);
+}
+
+#[test]
+fn tex_boundaries_distinguish_letters_digits_and_punctuation() {
+    let doc = parse(
+        "x\\alpha٤ y\\betaⅱ z\\alpha\u{301} w\\Alpha²\n\na $x$\u{200b} b $y$\u{2028} c $z$\u{b}",
+    );
+    let names = objects!(&doc, O::Entity { name, .. } => *name);
+    assert_eq!(names, ["alpha", "Alpha"]);
+    let fragments = objects!(&doc, O::LatexFragment(value) => *value);
+    assert_eq!(fragments, ["\\beta", "\\alpha", "$x$", "$z$"]);
+}
+
+#[test]
+fn drawers_use_word_characters_but_citation_styles_use_alphanumerics() {
+    let doc = parse(":50%$':\n[cite/f\u{301}:@k] [cite/x²:@k] [cite/x$:@k]\n:END:");
+    let [name] = exactly(elements!(&doc, E::Drawer { name, .. } => *name));
+    assert_eq!(name, "50%$'");
+    let [style] = exactly(objects!(&doc, O::Citation { style, .. } => *style));
+    assert_eq!(style, Some("f\u{301}"));
+}
+
+#[test]
+fn tags_need_nonempty_groups_of_org_tag_characters() {
+    let doc = parse("* ok :f\u{301}:\n* next :x²:\n* a ::\n* b :::\n* c :one::two:");
+    let [ok, next, a, b, c] = exactly(headlines(&doc));
+    assert_eq!(ok.heading.tags, ["f\u{301}"]);
+    assert_eq!(next.heading.raw_title, "next :x²:");
+    assert_eq!(a.heading.raw_title, "a ::");
+    assert_eq!(b.heading.tags, ["", ""]);
+    assert_eq!(c.heading.tags, ["one", "", "two"]);
+}

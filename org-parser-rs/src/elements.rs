@@ -1,5 +1,6 @@
 use crate::{
     Body, Context, Element, ElementKind as Kind, NodeProperty, Parser, first_line, skip_blank,
+    syntax::is_word,
 };
 
 mod blocks;
@@ -245,11 +246,7 @@ impl<'s> Parser<'s, '_> {
 
 fn drawer_bounds<'s>(text: &'s str, opener: &'s str) -> Option<(&'s str, &'s str, usize)> {
     let name = opener.strip_prefix(':')?.strip_suffix(':')?;
-    if name.is_empty()
-        || !name
-            .chars()
-            .all(|c| c.is_alphanumeric() || "_-".contains(c))
-    {
+    if name.is_empty() || !name.chars().all(|c| is_word(c) || "_-".contains(c)) {
         return None;
     }
     let (contents, len) = delimited(text, |line| line.eq_ignore_ascii_case(":END:"))?;

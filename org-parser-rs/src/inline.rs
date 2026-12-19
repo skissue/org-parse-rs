@@ -1,4 +1,5 @@
-use crate::{Object, ObjectKind as Kind, Parser, syntax::joins_latin_word};
+use crate::syntax::{is_alnum, is_space, joins_latin_word};
+use crate::{Object, ObjectKind as Kind, Parser};
 
 mod citation;
 mod link;
@@ -87,7 +88,8 @@ impl<'s> Parser<'s, '_> {
             '_' => self
                 .emphasis(rest, prev, ch)
                 .or_else(|| self.script(rest, prev)),
-            '^' => self.script(rest, prev),
+            // Only '_' can also reach the script parser via the emphasis lexer.
+            '^' if !rest.starts_with("^\\") => self.script(rest, prev),
             '\\' if rest.starts_with("\\\\")
                 && matches!(context, Context::Standard | Context::Keyword)
                 && prev != Some('\\') =>
@@ -155,8 +157,8 @@ impl<'s> Parser<'s, '_> {
     }
 
     fn emphasis(&self, text: &'s str, prev: Option<char>, marker: char) -> Match<'s> {
-        if prev.is_some_and(|c| !c.is_whitespace() && !"-('\"{".contains(c))
-            || text[1..].starts_with(char::is_whitespace)
+        if prev.is_some_and(|c| !is_space(c) && !"-('\"{".contains(c))
+            || text[1..].starts_with(is_space)
         {
             return None;
         }
@@ -165,8 +167,8 @@ impl<'s> Parser<'s, '_> {
             let before = &inner[..i];
             let after = &inner[i + 1..];
             let boundary = after.is_empty()
-                || after.starts_with(|c: char| c.is_whitespace() || "-.,;:!?'\")}\\[".contains(c));
-            (boundary && !before.is_empty() && !before.ends_with(char::is_whitespace)).then_some(i)
+                || after.starts_with(|c| is_space(c) || "-.,;:!?'\")}\\[".contains(c));
+            (boundary && !before.is_empty() && !before.ends_with(is_space)).then_some(i)
         })?;
         let mut value = &inner[..end];
         let wrap = match marker {
@@ -185,8 +187,8 @@ impl<'s> Parser<'s, '_> {
             .strip_prefix(marker)
             .and_then(|s| s.strip_suffix(marker))
             && !body.is_empty()
-            && !body.starts_with(char::is_whitespace)
-            && !body.ends_with(char::is_whitespace)
+            && !body.starts_with(is_space)
+            && !body.ends_with(is_space)
         {
             value = body;
             depth += 1;
@@ -203,7 +205,7 @@ impl<'s> Parser<'s, '_> {
     }
 
     fn script(&self, text: &'s str, prev: Option<char>) -> Match<'s> {
-        if prev?.is_whitespace() {
+        if is_space(prev?) {
             return None;
         }
         let rest = &text[1..];
@@ -219,10 +221,9 @@ impl<'s> Parser<'s, '_> {
             b'*' => (&rest[..1], 1),
             _ => {
                 let unsigned = rest.strip_prefix(['+', '-']).unwrap_or(rest);
-                let tail = unsigned
-                    .trim_start_matches(|c: char| c.is_alphanumeric() || ".,\\".contains(c));
+                let tail = unsigned.trim_start_matches(|c| is_alnum(c) || ".,\\".contains(c));
                 let body = rest[..rest.len() - tail.len()].trim_end_matches(['.', ',', '\\']);
-                if !body.ends_with(char::is_alphanumeric) {
+                if !body.ends_with(is_alnum) {
                     return None;
                 }
                 (body, body.len())
