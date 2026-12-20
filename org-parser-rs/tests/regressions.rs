@@ -919,6 +919,18 @@ fn only_example_numbering_requires_a_word_boundary_after_the_count() {
 }
 
 #[test]
+fn example_numbering_observes_unicode_word_endings() {
+    let doc = parse(
+        "#+begin_example -n 2\u{1171e}\nx\n#+end_example\n\
+         #+begin_example -n2\u{1171e}\nx\n#+end_example\n\
+         #+begin_example -n 0\u{897}\nx\n#+end_example",
+    );
+    let offsets = elements!(&doc, E::ExampleBlock { switches, .. } =>
+        switches.numbering.map(|n| n.offset().to_string()));
+    assert_eq!(offsets, ["1", "1", "0"].map(|s| Some(s.to_owned())));
+}
+
+#[test]
 fn zero_example_numbering_has_a_negative_offset() {
     let doc = parse("#+begin_example +n 000\nx\n#+end_example");
     let [switches] = exactly(elements!(&doc, E::ExampleBlock { switches, .. } => switches));
@@ -955,6 +967,20 @@ fn block_numbering_keeps_the_first_switch_across_the_u64_boundary() {
         }
     ));
     assert_eq!(example.offset().to_string(), "18446744073709551615");
+}
+
+#[test]
+fn unicode_combining_mark_prevents_an_entity_ending() {
+    let doc = parse("\\alpha\u{897}");
+    let [fragment] = exactly(objects!(&doc, O::LatexFragment(value) => *value));
+    assert_eq!(fragment, "\\alpha");
+}
+
+#[test]
+fn radio_links_observe_unicode_case_and_word_boundaries() {
+    let doc = parse("<<<\u{1c89}>>> \u{1c8a} \u{1c8a}\u{897}");
+    let paths = objects!(&doc, O::Link(link) => link.path.as_ref());
+    assert_eq!(paths, ["\u{1c8a}"]);
 }
 
 #[test]
