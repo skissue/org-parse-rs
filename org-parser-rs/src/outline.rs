@@ -548,7 +548,7 @@ impl<'s> Parser<'s, '_> {
             todo,
             priority,
             commented,
-            raw_title: rest.trim(),
+            raw_title: rest.trim_matches([' ', '\t', '\n', '\r']),
             title,
             tags,
             planning: planning(first_line(body), Case::Fold),

@@ -137,7 +137,7 @@ impl<'s> Parser<'s, '_> {
         if trimmed.starts_with('\\') {
             return blocks::latex_environment(text, trimmed);
         }
-        if let Some(block) = blocks::named_block(text, trimmed) {
+        if let Some(block) = blocks::named_block(text, line) {
             return Some((self.block(&block), block.len));
         }
         if trimmed.starts_with("#+")
@@ -262,7 +262,7 @@ fn marked_line(line: &str, marker: char) -> Option<&str> {
     if content.is_empty() {
         Some(content)
     } else {
-        content.strip_prefix([' ', '\t'])
+        content.strip_prefix(' ')
     }
 }
 

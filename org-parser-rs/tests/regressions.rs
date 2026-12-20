@@ -22,6 +22,13 @@ fn deep_headings_are_headlines_by_default() {
     assert_eq!(end.heading.raw_title, "END");
 }
 
+#[test]
+fn headline_raw_title_keeps_a_trailing_nonbreaking_space() {
+    let doc = parse("* Note\u{a0}\r\n");
+    let [headline] = exactly(headlines(&doc));
+    assert_eq!(headline.heading.raw_title, "Note\u{a0}");
+}
+
 fn nested_headlines(depth: usize) -> String {
     (1..=depth)
         .map(|level| format!("{} Heading\n", "*".repeat(level)))
@@ -443,6 +450,15 @@ fn headline_limits_block_lookahead_inside_a_paragraph() {
     assert!(matches!(p[1].kind, ObjectKind::Subscript(_)));
     assert_eq!(p[1].post_blank, 1);
     assert!(matches!(p[2].kind, ObjectKind::Text("lang\n")));
+}
+
+#[test]
+fn a_tab_after_the_hash_breaks_a_comment() {
+    let doc = parse("# a\n#\tb\n# c\n");
+    assert_elements!(
+        doc.preamble.unwrap().elements,
+        [E::Comment(_), E::Paragraph(_), E::Comment(_)]
+    );
 }
 
 #[test]
@@ -888,6 +904,20 @@ fn oversized_source_numbering_subtracts_one_across_trailing_zeros() {
 }
 
 #[test]
+fn example_block_finds_switches_in_the_full_header() {
+    let doc = parse("#+begin_example   -invalid notes +n 4  \n#+end_example");
+    let [switches] = exactly(elements!(&doc, E::ExampleBlock { switches, .. } => switches));
+    assert_eq!(switches.raw, Some("-invalid notes +n 4  "));
+    assert!(!switches.preserve_indent);
+    assert_eq!(
+        switches.numbering,
+        Some(Numbering::Continued {
+            start: Count::Small(4)
+        })
+    );
+}
+
+#[test]
 fn oversized_offset_decrements_the_last_nonzero_digit_and_keeps_the_prefix() {
     let doc = parse("#+begin_example +n 12345678901234567890123456000\nx\n#+end_example");
     let [numbering] =
@@ -896,6 +926,29 @@ fn oversized_offset_decrements_the_last_nonzero_digit_and_keeps_the_prefix() {
         numbering.offset().to_string(),
         "12345678901234567890123455999"
     );
+}
+
+#[test]
+fn example_switches_keep_unrecognized_text() {
+    let doc = parse("#+begin_example sh\n#+end_example");
+    let [raw] = exactly(elements!(&doc, E::ExampleBlock { switches, .. } => switches.raw));
+    assert_eq!(raw, Some("sh"));
+}
+
+#[test]
+fn example_switches_scan_the_whole_header_after_spaces() {
+    let doc = parse(
+        "#+begin_example   note -i  \n#+end_example\n\
+         #+begin_example   \n#+end_example\n\
+         #+begin_example\t-i\n#+end_example",
+    );
+    let [mixed, empty, tab] =
+        exactly(elements!(&doc, E::ExampleBlock { switches, .. } => switches));
+    assert!(mixed.preserve_indent);
+    assert_eq!(mixed.raw, Some("note -i  "));
+    assert_eq!(empty.raw, Some(""));
+    assert_eq!(tab.raw, None);
+    assert!(!tab.preserve_indent);
 }
 
 #[test]

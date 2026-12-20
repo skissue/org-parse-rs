@@ -5,7 +5,7 @@ use std::borrow::Cow;
 
 pub(super) struct Block<'s> {
     name: &'s str,
-    arguments: &'s str,
+    header: &'s str,
     contents: &'s str,
     pub len: usize,
 }
@@ -15,11 +15,12 @@ fn split_name(text: &str) -> (&str, &str) {
 }
 
 pub(super) fn named_block<'s>(text: &'s str, line: &'s str) -> Option<Block<'s>> {
+    let line = line.trim_start_matches([' ', '\t']);
     let (prefix, rest) = line.split_at_checked("#+begin_".len())?;
     if !prefix.eq_ignore_ascii_case("#+begin_") {
         return None;
     }
-    let (name, arguments) = split_name(rest.trim_end_matches([' ', '\t', '\r']));
+    let (name, header) = split_name(rest.trim_end_matches('\n'));
     if name.is_empty() {
         return None;
     }
@@ -27,7 +28,7 @@ pub(super) fn named_block<'s>(text: &'s str, line: &'s str) -> Option<Block<'s>>
     let (contents, len) = delimited(text, |s| s.eq_ignore_ascii_case(&closer))?;
     Some(Block {
         name,
-        arguments: arguments.trim_start_matches([' ', '\t']),
+        header,
         contents,
         len,
     })
@@ -37,10 +38,13 @@ impl<'s> Parser<'s, '_> {
     pub(super) fn block(&self, block: &Block<'s>) -> Kind<'s> {
         let Block {
             name,
-            arguments,
+            header,
             contents,
             ..
         } = *block;
+        let arguments = header
+            .trim_end_matches([' ', '\t', '\r'])
+            .trim_start_matches([' ', '\t']);
         match name.to_ascii_uppercase().as_str() {
             "CENTER" => Kind::CenterBlock(self.body(contents)),
             "QUOTE" => Kind::QuoteBlock(self.body(contents)),
@@ -54,15 +58,16 @@ impl<'s> Parser<'s, '_> {
                 value: unescape(contents),
             },
             "EXAMPLE" => Kind::ExampleBlock {
-                switches: switches(arguments, true).0,
+                // Org captures everything after the separating spaces, even an empty string.
+                switches: switches(header.strip_prefix(' ').map(|s| s.trim_start_matches(' '))),
                 value: unescape(contents),
             },
             "SRC" => {
                 let (language, rest) = split_name(arguments);
-                let (switches, parameters) = switches(rest.trim_start_matches([' ', '\t']), false);
+                let (raw, parameters) = source_switches(rest.trim_start_matches([' ', '\t']));
                 Kind::SrcBlock {
                     language: (!language.is_empty()).then_some(language),
-                    switches,
+                    switches: switches(raw),
                     parameters,
                     value: unescape(contents),
                 }
@@ -112,42 +117,22 @@ fn unescape(text: &str) -> Cow<'_, str> {
     Cow::Owned(output)
 }
 
-fn switches(text: &str, example: bool) -> (Switches<'_>, Option<&str>) {
+fn source_switches(text: &str) -> (Option<&str>, Option<&str>) {
     let mut rest = text;
-    let mut numbering = None;
-    let mut preserve_indent = false;
-    let mut remove = false;
-    let mut keep = false;
-    let mut label_format = None;
     while let Some((flag, mut tail)) = rest.split_at_checked(2) {
         match flag {
-            "-i" => preserve_indent = true,
-            "-k" => keep = true,
-            "-r" => remove = true,
+            "-i" | "-k" | "-r" => {}
             "-n" | "+n" => {
-                let mut start = Count::Small(1);
-                if let Some((count, after)) = Count::parse_prefix(tail.trim_start_matches(' ')) {
-                    // Source blocks split off parameters first. In examples, `-n 0x`
-                    // matches the bare switch, but `-n0x` has no word boundary.
-                    if !example || !after.starts_with(joins_latin_word) {
-                        start = count;
-                    } else if !tail.starts_with(' ') {
-                        break;
-                    }
-                    tail = after;
+                let digits = tail.trim_start_matches(' ');
+                if digits.starts_with(|c: char| c.is_ascii_digit()) {
+                    tail = digits.trim_start_matches(|c: char| c.is_ascii_digit());
                 }
-                numbering.get_or_insert(if flag == "-n" {
-                    Numbering::New { start }
-                } else {
-                    Numbering::Continued { start }
-                });
             }
             "-l" => {
-                let Some((label, after)) = tail.strip_prefix(" \"").and_then(|s| s.split_once('"'))
+                let Some((_, after)) = tail.strip_prefix(" \"").and_then(|s| s.split_once('"'))
                 else {
                     break;
                 };
-                label_format = Some(label);
                 tail = after;
             }
             _ => break,
@@ -158,18 +143,60 @@ fn switches(text: &str, example: bool) -> (Switches<'_>, Option<&str>) {
         }
     }
     let raw = text[..text.len() - rest.len()].trim_end();
-    let retain_labels = !remove || (numbering.is_some() && keep);
     (
-        Switches {
-            raw: (!raw.is_empty()).then_some(raw),
-            numbering,
-            preserve_indent,
-            retain_labels,
-            use_labels: retain_labels && !keep,
-            label_format,
-        },
+        (!raw.is_empty()).then_some(raw),
         (!rest.is_empty()).then_some(rest),
     )
+}
+
+fn switches(raw: Option<&str>) -> Switches<'_> {
+    let text = raw.unwrap_or_default();
+    let mut numbering = None;
+    let mut preserve_indent = false;
+    let mut remove = false;
+    let mut keep = false;
+    let mut label_format = None;
+    for (i, _) in text.match_indices(['-', '+']) {
+        let Some((flag, tail)) = text[i..].split_at_checked(2) else {
+            continue;
+        };
+        match flag {
+            "-i" | "-I" if !tail.starts_with(joins_latin_word) => preserve_indent = true,
+            "-k" | "-K" if !tail.starts_with(joins_latin_word) => keep = true,
+            "-r" | "-R" if !tail.starts_with(joins_latin_word) => remove = true,
+            "-n" | "+n" | "-N" | "+N" if numbering.is_none() => {
+                // `-n 0x` matches the bare switch, but `-n0x` has no word boundary.
+                let start = match Count::parse_prefix(tail.trim_start_matches(' ')) {
+                    Some((count, after)) if !after.starts_with(joins_latin_word) => count,
+                    _ if !tail.starts_with(joins_latin_word) => Count::Small(1),
+                    _ => continue,
+                };
+                numbering = Some(if flag.starts_with('-') {
+                    Numbering::New { start }
+                } else {
+                    Numbering::Continued { start }
+                });
+            }
+            "-l" | "-L" if label_format.is_none() => {
+                label_format = tail
+                    .strip_prefix(' ')
+                    .and_then(|s| s.trim_start_matches(' ').strip_prefix('"'))
+                    .and_then(|s| s.split_once('"'))
+                    .map(|(label, _)| label)
+                    .filter(|label| !label.is_empty());
+            }
+            _ => {}
+        }
+    }
+    let retain_labels = !remove || (numbering.is_some() && keep);
+    Switches {
+        raw,
+        numbering,
+        preserve_indent,
+        retain_labels,
+        use_labels: retain_labels && !keep,
+        label_format,
+    }
 }
 
 pub(super) fn latex_environment<'s>(text: &'s str, line: &str) -> Match<'s> {
