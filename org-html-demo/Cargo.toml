@@ -1,0 +1,9 @@
+[package]
+name = "org-html-demo"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+org-parser-rs = { path = "../org-parser-rs" }
