@@ -1,4 +1,5 @@
 - Match `org-element-parse-buffer` in Org 9.8.13 for whole documents at full depth. Every difference in supported configurations is a bug, even when the syntax draft or a helper disagrees.
+- Skip comparisons beyond `Config::max_headline_depth` (default 32). Count headlines on a root-to-leaf path, not stars.
 - Use `org-emacs` inside `nix-shell` for reference checks. Plain `emacs` loads its bundled Org.
 - Enable `org-inlinetask` only when the parser opts in. Skip comparisons that combine inline tasks with odd-only levels: `try_parse` deliberately rejects them.
 - Use red/green TDD. Watch the test fail before changing parser behavior. Leave it enabled once it passes.
