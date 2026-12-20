@@ -4,7 +4,9 @@ version = "0.1.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
 publish = false
+default-run = "org-dft"
 
 [dependencies]
+fastrand = "2"
 org-parser-rs = { path = "../org-parser-rs" }
 serde_json = { version = "1", features = ["arbitrary_precision"] }
