@@ -366,7 +366,8 @@ impl<'s> Parser<'s, '_> {
     }
 
     fn headline_level(&self, line: &str) -> Option<NonZeroUsize> {
-        level(line).filter(|n| n.get() < self.config.inline_task_min_level)
+        let min = self.config.inline_task_min_level;
+        level(line).filter(|n| min.is_none_or(|min| n.get() < min))
     }
 
     pub(super) fn document(&mut self) -> Document<'s> {
@@ -442,7 +443,8 @@ impl<'s> Parser<'s, '_> {
     }
 
     pub(super) fn task_level(&self, line: &str) -> Option<NonZeroUsize> {
-        level(line).filter(|n| n.get() >= self.config.inline_task_min_level)
+        let min = self.config.inline_task_min_level?;
+        level(line).filter(|n| n.get() >= min)
     }
 
     pub(super) fn task_bounds(&self, text: &'s str, line: &str) -> (Option<&'s str>, usize) {

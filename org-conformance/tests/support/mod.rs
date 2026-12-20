@@ -10,9 +10,8 @@ pub enum Setup {
     UserEntity,
     /// Replace the built-in entities with a single entry for `foo`.
     CaptionEntity,
-    /// Set the minimum inline task level to three or four stars.
-    InlineTask3,
-    InlineTask4,
+    /// Enable inline tasks at the given minimum level.
+    InlineTask(usize),
     /// Expand `Org:` to `https://orgmode.org/`.
     Abbreviation,
     /// Keep the link type but translate its path to `127.0.0.1`.
@@ -32,8 +31,7 @@ pub fn parse_with(input: &str, setup: Setup) -> Document<'_> {
             config.builtin_entities = false;
             config.entities.push("foo".into());
         }
-        Setup::InlineTask3 => config.inline_task_min_level = 3,
-        Setup::InlineTask4 => config.inline_task_min_level = 4,
+        Setup::InlineTask(level) => config.inline_task_min_level = Some(level),
         Setup::Abbreviation => {
             config
                 .link_abbreviations

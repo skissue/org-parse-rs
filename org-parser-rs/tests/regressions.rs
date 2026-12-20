@@ -6,6 +6,58 @@ pub mod support;
 
 use support::*;
 
+fn inline_task_config() -> Config {
+    Config {
+        inline_task_min_level: Some(15),
+        ..Config::default()
+    }
+}
+
+#[test]
+fn deep_headings_are_headlines_by_default() {
+    let doc = parse("*************** Task\nbody\n*************** END");
+    let [task, end] = exactly(headlines(&doc));
+    assert_eq!(task.heading.level.get(), 15);
+    assert_elements!(task.section.as_ref().unwrap().elements, [E::Paragraph(_)]);
+    assert_eq!(end.heading.raw_title, "END");
+}
+
+#[test]
+fn startup_cannot_enable_inline_tasks_on_an_odd_level_outline() {
+    let doc = try_parse("#+STARTUP: odd inlinetask\n*************** Task").unwrap();
+    let [headline] = exactly(headlines(&doc));
+    assert_eq!(headline.heading.raw_title, "Task");
+}
+
+#[test]
+fn inline_tasks_reject_odd_levels_even_without_task_syntax() {
+    let err = inline_task_config()
+        .try_parse("* Heading\n  #+sTaRtUp: oddeven\x0bOdD\r\n")
+        .unwrap_err();
+    assert_eq!(err, ParseError::InlineTasksWithOddLevels);
+}
+
+#[test]
+fn later_oddeven_restores_inline_tasks_for_the_whole_document() {
+    let doc = inline_task_config()
+        .try_parse("#+STARTUP: odd\n*************** Task\n#+STARTUP: oddeven")
+        .unwrap();
+    assert_eq!(elements!(&doc, E::InlineTask { .. }).len(), 1);
+}
+
+#[test]
+fn literal_startup_does_not_conflict_with_inline_tasks() {
+    let doc = inline_task_config()
+        .parse("#+begin_example\n#+STARTUP: odd\n#+end_example\n*************** Task");
+    assert_eq!(elements!(&doc, E::InlineTask { .. }).len(), 1);
+}
+
+#[test]
+#[should_panic(expected = "inline tasks are not supported with #+STARTUP: odd")]
+fn parse_panics_when_inline_tasks_and_odd_levels_are_enabled() {
+    inline_task_config().parse("#+STARTUP: odd\n*************** Task");
+}
+
 #[test]
 fn todo_must_start_at_the_title_boundary() {
     let doc = parse("#+TODO: É | DONE\n* \rÉ Work");
@@ -890,7 +942,7 @@ fn radio_discovery_skips_a_todo_keyword_defined_after_the_heading() {
 
 #[test]
 fn radio_discovery_excludes_the_todo_keyword_of_an_inline_task() {
-    let doc = parse(concat!(
+    let doc = inline_task_config().parse(concat!(
         "*************** <<<t>>> task\nt\n*************** END\n",
         "#+TODO: <<<t>>> | DONE",
     ));
@@ -910,7 +962,7 @@ fn radio_discovery_expands_title_links_before_a_nonleading_priority() {
 
 #[test]
 fn radio_discovery_keeps_targets_before_nonleading_priorities() {
-    let doc = parse(concat!(
+    let doc = inline_task_config().parse(concat!(
         "* ab <<<r>>> [#A] title\nr\n",
         "*************** <<<t>>> [#A] task\nbody\n*************** END\nt",
     ));

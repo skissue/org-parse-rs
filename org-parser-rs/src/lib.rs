@@ -12,12 +12,36 @@ mod time;
 
 pub use ast::*;
 use inline::Context;
-use std::{collections::HashMap, ops::Range};
+use std::{collections::HashMap, fmt, ops::Range};
 pub use time::*;
 
+/// Parse with the default settings, without inline tasks.
 pub fn parse(source: &str) -> Document<'_> {
     Config::default().parse(source)
 }
+
+/// Like [`Config::try_parse`] with the default settings.
+pub fn try_parse(source: &str) -> Result<Document<'_>, ParseError> {
+    Config::default().try_parse(source)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ParseError {
+    /// Org can produce overlapping headline subtrees with both settings enabled.
+    InlineTasksWithOddLevels,
+}
+
+impl fmt::Display for ParseError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InlineTasksWithOddLevels => {
+                f.write_str("inline tasks are not supported with #+STARTUP: odd")
+            }
+        }
+    }
+}
+
+impl std::error::Error for ParseError {}
 
 /// Translate a normalized link type and path, or return `None` to keep them.
 pub type LinkTranslation = fn(kind: &str, path: &str) -> Option<(String, String)>;
@@ -27,7 +51,9 @@ pub type LinkTranslation = fn(kind: &str, path: &str) -> Option<(String, String)
 pub struct Config {
     pub entities: Vec<String>,
     pub builtin_entities: bool,
-    pub inline_task_min_level: usize,
+    /// Treat headings at or above this star count as inline tasks.
+    /// Disabled by default. `Some(15)` matches Org with `org-inlinetask` loaded.
+    pub inline_task_min_level: Option<usize>,
     /// Defaults for bracket links, overridden by the document's `#+LINK` keywords.
     pub link_abbreviations: HashMap<String, String>,
     pub link_translation: Option<LinkTranslation>,
@@ -42,7 +68,7 @@ impl Default for Config {
         Self {
             entities: Vec::new(),
             builtin_entities: true,
-            inline_task_min_level: 15,
+            inline_task_min_level: None,
             link_abbreviations: HashMap::new(),
             link_translation: None,
             home_user_exists: std::cfg_select! {
@@ -59,7 +85,20 @@ impl Default for Config {
 }
 
 impl Config {
+    /// # Panics
+    /// Panics if inline tasks and odd-only levels are both enabled.
+    /// Use [`Self::try_parse`] to handle this combination instead.
+    #[track_caller]
     pub fn parse<'s>(&self, source: &'s str) -> Document<'s> {
+        match self.try_parse(source) {
+            Ok(document) => document,
+            Err(err) => panic!("{err}"),
+        }
+    }
+
+    /// Returns [`ParseError::InlineTasksWithOddLevels`] if inline tasks are
+    /// enabled and the last `odd` or `oddeven` STARTUP option is `odd`.
+    pub fn try_parse<'s>(&self, source: &'s str) -> Result<Document<'s>, ParseError> {
         let mut parser = Parser {
             source,
             config: self,
@@ -73,7 +112,10 @@ impl Config {
             radio_targets: HashMap::new(),
         };
         parser.read_settings();
-        parser.document()
+        if self.inline_task_min_level.is_some() && parser.odd_levels_only {
+            return Err(ParseError::InlineTasksWithOddLevels);
+        }
+        Ok(parser.document())
     }
 }
 

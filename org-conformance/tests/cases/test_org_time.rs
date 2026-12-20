@@ -86,7 +86,7 @@ mod at_planning_p {
     fn in_inline_task() {
         let doc = parse_with(
             "*** Inlinetask\nDEADLINE: <2014-03-04 tue.>\n*** END",
-            Setup::InlineTask3,
+            Setup::InlineTask(3),
         );
         let [body] = exactly(elements!(&doc, E::InlineTask { body, .. } => body));
         assert_eq!(
@@ -111,7 +111,7 @@ mod at_planning_p {
     fn single_line_inline_task() {
         let doc = parse_with(
             "*** Inlinetask\nDEADLINE: <2014-03-04 tue.>",
-            Setup::InlineTask3,
+            Setup::InlineTask(3),
         );
         let [body] = exactly(elements!(&doc, E::InlineTask { body, .. } => body));
         assert_eq!(
@@ -127,7 +127,7 @@ mod at_planning_p {
     fn nested_single_line_task() {
         let doc = parse_with(
             "* Headline\n*** Inlinetask\nDEADLINE: <2014-03-04 tue.>",
-            Setup::InlineTask3,
+            Setup::InlineTask(3),
         );
         let [body] = exactly(elements!(&doc, E::InlineTask { body, .. } => body));
         assert_eq!(
@@ -143,7 +143,7 @@ mod at_planning_p {
     fn after_inline_task_end() {
         let doc = parse_with(
             "* Headline\n*** Inlinetask\n*** END\nDEADLINE: <2014-03-04 tue.>",
-            Setup::InlineTask3,
+            Setup::InlineTask(3),
         );
         let [body] = exactly(elements!(&doc, E::InlineTask { body, .. } => body));
         assert_eq!(

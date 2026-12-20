@@ -527,7 +527,7 @@ mod get_tags {
 
     #[test]
     fn inline_task() {
-        let doc = parse("*************** Test :foo:bar:");
+        let doc = parse_with("*************** Test :foo:bar:", Setup::InlineTask(15));
         let [heading] = exactly(elements!(&doc, E::InlineTask { heading, .. } => heading));
         assert_eq!(heading.tags, ["foo", "bar"]);
     }

@@ -313,8 +313,9 @@ mod headline_properties {
 
     #[test]
     fn inline_task_properties() {
-        let doc = parse(
+        let doc = parse_with(
             "*************** Inlinetask\n:PROPERTIES:\n:foo: bar\n:END:\n*************** END",
+            Setup::InlineTask(15),
         );
         let [body] = exactly(elements!(&doc, E::InlineTask { body, .. } => body));
         assert_eq!(
@@ -336,8 +337,9 @@ mod headline_properties {
 
     #[test]
     fn inline_task_keeps_own_properties() {
-        let doc = parse(
+        let doc = parse_with(
             "* Headline\n*************** Inlinetask\n:PROPERTIES:\n:foo: bar\n:END:\n*************** END",
+            Setup::InlineTask(15),
         );
         let [headline] = exactly(headlines(&doc));
         assert_eq!(
@@ -368,26 +370,34 @@ mod inline_task_parser {
 
     #[test]
     fn with_body() {
-        let doc = parse("*************** Task\nTest\n*************** END");
+        let doc = parse_with(
+            "*************** Task\nTest\n*************** END",
+            Setup::InlineTask(15),
+        );
         assert_eq!(elements!(&doc, E::InlineTask { .. }).len(), 1);
     }
 
     #[test]
     fn extra_space_before_end() {
-        let doc = parse("*************** Task\nTest\n***************   END");
+        let doc = parse_with(
+            "*************** Task\nTest\n***************   END",
+            Setup::InlineTask(15),
+        );
         assert_eq!(elements!(&doc, E::InlineTask { .. }).len(), 1);
     }
 
     #[test]
     fn single_line() {
-        let doc = parse("*************** Task");
+        let doc = parse_with("*************** Task", Setup::InlineTask(15));
         assert_eq!(elements!(&doc, E::InlineTask { .. }).len(), 1);
     }
 
     #[test]
     fn adjacent_tasks() {
-        let doc =
-            parse("\n*************** Task\n*************** Task2\nContents\n*************** END");
+        let doc = parse_with(
+            "\n*************** Task\n*************** Task2\nContents\n*************** END",
+            Setup::InlineTask(15),
+        );
         let [first, second] = exactly(elements!(&doc, E::InlineTask { .. }));
         assert_eq!(first.span.end, 22);
         assert_eq!(second.span.start, 22);
@@ -395,14 +405,17 @@ mod inline_task_parser {
 
     #[test]
     fn todo_keyword() {
-        let doc = parse("*************** TODO Task");
+        let doc = parse_with("*************** TODO Task", Setup::InlineTask(15));
         let [heading] = exactly(elements!(&doc, E::InlineTask { heading, .. } => heading));
         assert_eq!(heading.todo.map(|t| t.keyword), Some("TODO"));
     }
 
     #[test]
     fn deadline_in_body() {
-        let doc = parse("\n*************** Task\nDEADLINE: <2012-03-29 thu.>\n*************** END");
+        let doc = parse_with(
+            "\n*************** Task\nDEADLINE: <2012-03-29 thu.>\n*************** END",
+            Setup::InlineTask(15),
+        );
         let [body] = exactly(elements!(&doc, E::InlineTask { body, .. } => body));
         assert_eq!(
             first_planning(body.as_ref().map_or(&[][..], |b| &b.elements))
@@ -415,7 +428,10 @@ mod inline_task_parser {
 
     #[test]
     fn no_deadline_without_end() {
-        let doc = parse("\n*************** Task\nDEADLINE: <2012-03-29 thu.>");
+        let doc = parse_with(
+            "\n*************** Task\nDEADLINE: <2012-03-29 thu.>",
+            Setup::InlineTask(15),
+        );
         let [body] = exactly(elements!(&doc, E::InlineTask { body, .. } => body));
         assert_eq!(
             first_planning(body.as_ref().map_or(&[][..], |b| &b.elements))
@@ -428,22 +444,24 @@ mod inline_task_parser {
 
     #[test]
     fn priority() {
-        let doc = parse("\n*************** [#A] Task");
+        let doc = parse_with("\n*************** [#A] Task", Setup::InlineTask(15));
         let [heading] = exactly(elements!(&doc, E::InlineTask { heading, .. } => heading));
         assert_eq!(heading.priority, Some(65));
     }
 
     #[test]
     fn tags() {
-        let doc = parse("\n*************** Task :test:");
+        let doc = parse_with("\n*************** Task :test:", Setup::InlineTask(15));
         let [heading] = exactly(elements!(&doc, E::InlineTask { heading, .. } => heading));
         assert_eq!(heading.tags, ["test"]);
     }
 
     #[test]
     fn properties() {
-        let doc =
-            parse("\n*************** Task\n:PROPERTIES:\n:foo: bar\n:END:\n*************** END");
+        let doc = parse_with(
+            "\n*************** Task\n:PROPERTIES:\n:foo: bar\n:END:\n*************** END",
+            Setup::InlineTask(15),
+        );
         let [body] = exactly(elements!(&doc, E::InlineTask { body, .. } => body));
         assert_eq!(
             property(body.as_ref().map_or(&[][..], |b| &b.elements), "FOO"),
@@ -457,7 +475,10 @@ mod inline_task_parser {
 
     #[test]
     fn trailing_blank() {
-        let doc = parse("*************** Task\n*************** END\n ");
+        let doc = parse_with(
+            "*************** Task\n*************** END\n ",
+            Setup::InlineTask(15),
+        );
         let [inline_task] = exactly(elements!(&doc, E::InlineTask { .. }));
         assert_eq!(inline_task.span.end, 42);
     }

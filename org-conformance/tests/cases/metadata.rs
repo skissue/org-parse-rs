@@ -110,7 +110,7 @@ mod affiliated_keywords_parser {
 
     #[test]
     fn name_before_inline_task() {
-        let doc = parse_with("#+name: foo\n**** Inlinetask", Setup::InlineTask4);
+        let doc = parse_with("#+name: foo\n**** Inlinetask", Setup::InlineTask(4));
         assert_eq!(elements!(&doc, E::InlineTask { .. }).len(), 1);
         assert_eq!(elements!(&doc, E::Keyword { .. }).len(), 1);
     }
@@ -150,7 +150,7 @@ mod secondary_string_parsing {
 
     #[test]
     fn inline_task_title() {
-        let doc = parse("*************** Inlinetask");
+        let doc = parse_with("*************** Inlinetask", Setup::InlineTask(15));
         let [heading] = exactly(elements!(&doc, E::InlineTask { heading, .. } => heading));
         assert_objects!(heading.title, [O::Text("Inlinetask")]);
     }
