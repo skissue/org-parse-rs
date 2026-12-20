@@ -38,6 +38,21 @@ fn inline_tasks_reject_odd_levels_even_without_task_syntax() {
 }
 
 #[test]
+fn form_feed_ends_the_startup_keyword_before_a_second_colon() {
+    let err = inline_task_config()
+        .try_parse("#+STARTUP:odd\x0c:foo")
+        .unwrap_err();
+    assert_eq!(err, ParseError::InlineTasksWithOddLevels);
+}
+
+#[test]
+fn vertical_tab_can_be_part_of_a_keyword_name() {
+    let doc = inline_task_config().parse("#+STARTUP:odd\x0b:foo");
+    let [key] = exactly(elements!(&doc, E::Keyword { key, .. } => key));
+    assert_eq!(key, "STARTUP:ODD\x0b");
+}
+
+#[test]
 fn later_oddeven_restores_inline_tasks_for_the_whole_document() {
     let doc = inline_task_config()
         .try_parse("#+STARTUP: odd\n*************** Task\n#+STARTUP: oddeven")
@@ -48,8 +63,23 @@ fn later_oddeven_restores_inline_tasks_for_the_whole_document() {
 #[test]
 fn literal_startup_does_not_conflict_with_inline_tasks() {
     let doc = inline_task_config()
-        .parse("#+begin_example\n#+STARTUP: odd\n#+end_example\n*************** Task");
+        .parse("#+begin_example\r\n#+STARTUP: odd\r\n#+end_example\n*************** Task");
+    let [value] = exactly(elements!(&doc, E::ExampleBlock { value, .. } => value));
+    assert_eq!(value, "#+STARTUP: odd\r\n");
     assert_eq!(elements!(&doc, E::InlineTask { .. }).len(), 1);
+}
+
+#[test]
+fn carriage_return_after_the_closer_leaves_startup_exposed() {
+    let doc = parse("#+begin_example\r\n#+STARTUP: odd\r\n#+end_example\r\n");
+    assert_elements!(
+        doc.preamble.unwrap().elements,
+        [
+            E::Paragraph(_),
+            E::Keyword { value: "odd", .. },
+            E::Paragraph(_)
+        ]
+    );
 }
 
 #[test]
@@ -151,6 +181,27 @@ fn literal_blocks_do_not_set_todo_keywords() {
     let doc = parse("#+begin_example\n#+TODO: WAIT | DONE\n#+end_example\n* WAIT test");
     assert!(doc.headings[0].heading.todo.is_none());
     assert_eq!(doc.headings[0].heading.raw_title, "WAIT test");
+}
+
+#[test]
+fn block_name_separators_do_not_always_start_parameters() {
+    let doc = inline_task_config()
+        .parse("#+begin: chart\x0cargs\n#+end:\n#+begin_src org\r\n#+STARTUP: odd\r\n#+end_src");
+    assert_elements!(
+        doc.preamble.unwrap().elements,
+        [
+            E::DynamicBlock {
+                name: "chart",
+                parameters: None,
+                ..
+            },
+            E::SrcBlock {
+                language: Some("org"),
+                parameters: None,
+                ..
+            },
+        ]
+    );
 }
 
 #[test]

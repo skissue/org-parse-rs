@@ -1,5 +1,5 @@
 use super::{Kind, Match, delimited};
-use crate::{Context, Numbering, Parser, Switches};
+use crate::{Context, Numbering, Parser, Switches, syntax::is_space};
 use std::borrow::Cow;
 
 pub(super) struct Block<'s> {
@@ -9,9 +9,8 @@ pub(super) struct Block<'s> {
     pub len: usize,
 }
 
-fn word(text: &str) -> (&str, &str) {
-    let (name, tail) = text.split_at(text.find([' ', '\t']).unwrap_or(text.len()));
-    (name, tail.trim_start_matches([' ', '\t']))
+fn split_name(text: &str) -> (&str, &str) {
+    text.split_at(text.find(is_space).unwrap_or(text.len()))
 }
 
 pub(super) fn named_block<'s>(text: &'s str, line: &'s str) -> Option<Block<'s>> {
@@ -19,7 +18,7 @@ pub(super) fn named_block<'s>(text: &'s str, line: &'s str) -> Option<Block<'s>>
     if !prefix.eq_ignore_ascii_case("#+begin_") {
         return None;
     }
-    let (name, arguments) = word(rest);
+    let (name, arguments) = split_name(rest.trim_end_matches([' ', '\t', '\r']));
     if name.is_empty() {
         return None;
     }
@@ -27,7 +26,7 @@ pub(super) fn named_block<'s>(text: &'s str, line: &'s str) -> Option<Block<'s>>
     let (contents, len) = delimited(text, |s| s.eq_ignore_ascii_case(&closer))?;
     Some(Block {
         name,
-        arguments,
+        arguments: arguments.trim_start_matches([' ', '\t']),
         contents,
         len,
     })
@@ -58,8 +57,8 @@ impl<'s> Parser<'s, '_> {
                 value: unescape(contents),
             },
             "SRC" => {
-                let (language, rest) = word(arguments);
-                let (switches, parameters) = switches(rest);
+                let (language, rest) = split_name(arguments);
+                let (switches, parameters) = switches(rest.trim_start_matches([' ', '\t']));
                 Kind::SrcBlock {
                     language: (!language.is_empty()).then_some(language),
                     switches,
@@ -76,7 +75,7 @@ impl<'s> Parser<'s, '_> {
     }
 
     pub(super) fn dynamic_block(&self, text: &'s str, arguments: &'s str) -> Match<'s> {
-        let (name, rest) = word(arguments);
+        let (name, rest) = split_name(arguments);
         if name.is_empty() {
             return None;
         }
@@ -84,7 +83,9 @@ impl<'s> Parser<'s, '_> {
         Some((
             Kind::DynamicBlock {
                 name,
-                parameters: (!rest.is_empty()).then_some(rest),
+                parameters: rest
+                    .strip_prefix([' ', '\t'])
+                    .map(|s| s.trim_start_matches([' ', '\t'])),
                 body: self.body(contents),
             },
             len,

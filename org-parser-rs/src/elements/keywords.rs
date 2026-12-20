@@ -1,13 +1,13 @@
 use super::marked_line;
-use crate::{Affiliated, AffiliatedKind as Kind, Context, Parser, first_line};
+use crate::{Affiliated, AffiliatedKind as Kind, Context, Parser, first_line, syntax::is_space};
 
 pub(crate) fn keyword(line: &str) -> Option<(&str, &str)> {
     let rest = line.trim_start_matches([' ', '\t']).strip_prefix("#+")?;
-    let colon = rest.split([' ', '\t']).next()?.rfind(':')?;
+    let colon = rest.split(is_space).next()?.rfind(':')?;
     (colon != 0).then(|| {
         (
             &rest[..colon],
-            rest[colon + 1..].trim_matches([' ', '\t', '\n']),
+            rest[colon + 1..].trim_matches([' ', '\t', '\n', '\r']),
         )
     })
 }
