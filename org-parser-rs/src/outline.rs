@@ -3,7 +3,7 @@ use crate::inline::target_value;
 use crate::syntax::{case_fold, is_alnum};
 use crate::{
     AffiliatedKind, Context, Document, Element, ElementKind, Heading, Headline, LinkFormat, Object,
-    ObjectKind, Parser, RowKind, Section, Table, Todo, first_line, skip_blank,
+    ObjectKind, ParseError, Parser, RowKind, Section, Table, Todo, first_line, skip_blank,
 };
 use std::{
     borrow::Cow, cmp::Reverse, collections::VecDeque, iter::Peekable, num::NonZeroUsize, ops::Range,
@@ -370,7 +370,7 @@ impl<'s> Parser<'s, '_> {
         level(line).filter(|n| min.is_none_or(|min| n.get() < min))
     }
 
-    pub(super) fn document(&mut self) -> Document<'s> {
+    pub(super) fn document(&mut self) -> Result<Document<'s>, ParseError> {
         let mut outline = self
             .source
             .split_inclusive('\n')
@@ -382,7 +382,7 @@ impl<'s> Parser<'s, '_> {
         let mut doc = Document {
             source: self.source,
             preamble: self.section(&self.source[..end], Position::Preamble),
-            headings: self.headlines(&mut outline, 0),
+            headings: self.headlines(&mut outline, 0, 1)?,
         };
         // Lookahead can parse a list before its preceding paragraph. Only
         // commit stateful link effects in Org's order on the finished tree.
@@ -406,20 +406,25 @@ impl<'s> Parser<'s, '_> {
                 self.visit_objects(title, &mut Pass::Links(&mut titles));
             }
         }
-        doc
+        Ok(doc)
     }
 
     fn headlines(
         &self,
         outline: &mut Peekable<impl Iterator<Item = (usize, NonZeroUsize)>>,
-        parent: usize,
-    ) -> Vec<Headline<'s>> {
+        parent_level: usize,
+        depth: usize,
+    ) -> Result<Vec<Headline<'s>>, ParseError> {
         let mut result = Vec::new();
-        while let Some((start, level)) = outline.next_if(|(_, level)| level.get() > parent) {
+        let limit = self.config.max_headline_depth;
+        while let Some((start, level)) = outline.next_if(|(_, level)| level.get() > parent_level) {
+            if depth > limit {
+                return Err(ParseError::HeadlineDepthExceeded { limit });
+            }
             let section_end = outline.peek().map_or(self.source.len(), |&(pos, _)| pos);
             let text = &self.source[start..section_end];
             let (line, body) = text.split_once('\n').unwrap_or((text, &text[text.len()..]));
-            let children = self.headlines(outline, level.get());
+            let children = self.headlines(outline, level.get(), depth + 1)?;
             let end = children.last().map_or(section_end, |h| h.span.end);
             result.push(Headline {
                 span: start..end,
@@ -428,7 +433,7 @@ impl<'s> Parser<'s, '_> {
                 children,
             });
         }
-        result
+        Ok(result)
     }
 
     fn section(&self, text: &'s str, mut position: Position) -> Option<Section<'s>> {

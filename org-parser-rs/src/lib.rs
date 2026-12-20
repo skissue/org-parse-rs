@@ -16,11 +16,17 @@ use std::{collections::HashMap, fmt, ops::Range};
 pub use time::*;
 
 /// Parse with the default settings, without inline tasks.
+///
+/// # Panics
+/// Panics if headlines nest more than 32 deep. Use [`try_parse`] to handle
+/// the error or [`Config::max_headline_depth`] to change the limit.
+#[track_caller]
 pub fn parse(source: &str) -> Document<'_> {
     Config::default().parse(source)
 }
 
-/// Like [`Config::try_parse`] with the default settings.
+/// Like [`Config::try_parse`] with the default headline depth limit of 32
+/// and inline tasks disabled.
 pub fn try_parse(source: &str) -> Result<Document<'_>, ParseError> {
     Config::default().try_parse(source)
 }
@@ -29,6 +35,8 @@ pub fn try_parse(source: &str) -> Result<Document<'_>, ParseError> {
 pub enum ParseError {
     /// Org can produce overlapping headline subtrees with both settings enabled.
     InlineTasksWithOddLevels,
+    /// A headline would exceed [`Config::max_headline_depth`].
+    HeadlineDepthExceeded { limit: usize },
 }
 
 impl fmt::Display for ParseError {
@@ -36,6 +44,9 @@ impl fmt::Display for ParseError {
         match self {
             Self::InlineTasksWithOddLevels => {
                 f.write_str("inline tasks are not supported with #+STARTUP: odd")
+            }
+            Self::HeadlineDepthExceeded { limit } => {
+                write!(f, "headline depth exceeds the configured limit of {limit}")
             }
         }
     }
@@ -54,6 +65,13 @@ pub struct Config {
     /// Treat headings at or above this star count as inline tasks.
     /// Disabled by default. `Some(15)` matches Org with `org-inlinetask` loaded.
     pub inline_task_min_level: Option<usize>,
+    /// Maximum number of headlines on a path from a root to a leaf (default 32).
+    /// Roots count as one, regardless of star count. Skipped levels and inline
+    /// tasks do not count. Zero allows only documents without headlines.
+    ///
+    /// The parser is recursive. Setting this too high can overflow the thread
+    /// stack even when using [`Self::try_parse`].
+    pub max_headline_depth: usize,
     /// Defaults for bracket links, overridden by the document's `#+LINK` keywords.
     pub link_abbreviations: HashMap<String, String>,
     pub link_translation: Option<LinkTranslation>,
@@ -69,6 +87,7 @@ impl Default for Config {
             entities: Vec::new(),
             builtin_entities: true,
             inline_task_min_level: None,
+            max_headline_depth: 32,
             link_abbreviations: HashMap::new(),
             link_translation: None,
             home_user_exists: std::cfg_select! {
@@ -86,8 +105,9 @@ impl Default for Config {
 
 impl Config {
     /// # Panics
-    /// Panics if inline tasks and odd-only levels are both enabled.
-    /// Use [`Self::try_parse`] to handle this combination instead.
+    /// Panics if inline tasks and odd-only levels are both enabled or the
+    /// outline exceeds [`Self::max_headline_depth`]. Use [`Self::try_parse`]
+    /// to handle these errors instead.
     #[track_caller]
     pub fn parse<'s>(&self, source: &'s str) -> Document<'s> {
         match self.try_parse(source) {
@@ -96,8 +116,11 @@ impl Config {
         }
     }
 
+    /// # Errors
     /// Returns [`ParseError::InlineTasksWithOddLevels`] if inline tasks are
-    /// enabled and the last `odd` or `oddeven` STARTUP option is `odd`.
+    /// enabled and the last `odd` or `oddeven` STARTUP option is `odd`, or
+    /// [`ParseError::HeadlineDepthExceeded`] if the outline exceeds
+    /// [`Self::max_headline_depth`].
     pub fn try_parse<'s>(&self, source: &'s str) -> Result<Document<'s>, ParseError> {
         let mut parser = Parser {
             source,
@@ -115,7 +138,7 @@ impl Config {
         if self.inline_task_min_level.is_some() && parser.odd_levels_only {
             return Err(ParseError::InlineTasksWithOddLevels);
         }
-        Ok(parser.document())
+        parser.document()
     }
 }
 

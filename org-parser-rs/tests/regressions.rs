@@ -22,6 +22,99 @@ fn deep_headings_are_headlines_by_default() {
     assert_eq!(end.heading.raw_title, "END");
 }
 
+fn nested_headlines(depth: usize) -> String {
+    (1..=depth)
+        .map(|level| format!("{} Heading\n", "*".repeat(level)))
+        .collect()
+}
+
+#[test]
+fn headline_depth_accepts_32_by_default() {
+    let source = nested_headlines(32);
+    let doc = try_parse(&source).unwrap();
+    assert_eq!(headlines(&doc).len(), 32);
+}
+
+#[test]
+fn headline_depth_rejects_33_by_default() {
+    let err = try_parse(&nested_headlines(33)).unwrap_err();
+    assert_eq!(err, ParseError::HeadlineDepthExceeded { limit: 32 });
+}
+
+#[test]
+fn headline_depth_stops_recursion_on_deep_outlines() {
+    let err = try_parse(&nested_headlines(2500)).unwrap_err();
+    assert_eq!(err, ParseError::HeadlineDepthExceeded { limit: 32 });
+}
+
+#[test]
+#[should_panic(expected = "headline depth exceeds the configured limit of 32")]
+fn parse_panics_beyond_the_default_headline_depth() {
+    parse(&nested_headlines(33));
+}
+
+#[test]
+fn callers_can_raise_the_headline_depth_limit() {
+    let config = Config {
+        max_headline_depth: 33,
+        ..Config::default()
+    };
+    let source = nested_headlines(33);
+    let doc = config.try_parse(&source).unwrap();
+    assert_eq!(headlines(&doc).len(), 33);
+}
+
+#[test]
+fn headline_depth_counts_ancestors_not_stars_or_siblings() {
+    let config = Config {
+        max_headline_depth: 2,
+        ..Config::default()
+    };
+    let doc = config.parse(
+        "**** Root\n********** A\n******* B\n* New\n************************************** C",
+    );
+    assert_eq!(doc.headings.len(), 2);
+    assert_eq!(doc.headings[0].children.len(), 2);
+    assert_eq!(doc.headings[1].children.len(), 1);
+}
+
+#[test]
+fn odd_levels_still_count_each_nested_headline() {
+    let config = Config {
+        max_headline_depth: 1,
+        ..Config::default()
+    };
+    let err = config
+        .try_parse("#+STARTUP: odd\n**** A\n***** B")
+        .unwrap_err();
+    assert_eq!(err, ParseError::HeadlineDepthExceeded { limit: 1 });
+}
+
+#[test]
+fn inline_tasks_do_not_count_toward_headline_depth() {
+    let config = Config {
+        max_headline_depth: 1,
+        ..inline_task_config()
+    };
+    let doc = config.parse("* Root\n*************** Task\nbody\n*************** END");
+    let [root] = exactly(headlines(&doc));
+    assert_elements!(
+        root.section.as_ref().unwrap().elements,
+        [E::InlineTask { .. }]
+    );
+}
+
+#[test]
+fn zero_headline_depth_allows_only_a_preamble() {
+    let config = Config {
+        max_headline_depth: 0,
+        ..Config::default()
+    };
+    assert!(config.parse("Text").headings.is_empty());
+    let err = config.try_parse("Text\n* Root").unwrap_err();
+    assert_eq!(err, ParseError::HeadlineDepthExceeded { limit: 0 });
+}
+
 #[test]
 fn startup_cannot_enable_inline_tasks_on_an_odd_level_outline() {
     let doc = try_parse("#+STARTUP: odd inlinetask\n*************** Task").unwrap();
