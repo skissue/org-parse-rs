@@ -41,7 +41,7 @@ struct Project<'s> {
     local_footnotes: bool,
 }
 
-pub fn document(doc: &Document<'_>) -> Value {
+pub(super) fn document(doc: &Document<'_>) -> Value {
     let mut project = Project {
         source: doc.source,
         category: None,
