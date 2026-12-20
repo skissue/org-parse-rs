@@ -4,7 +4,6 @@
 (require 'cl-lib)
 (require 'org)
 (require 'org-element)
-(require 'org-inlinetask)
 
 (defconst org-dft--node-types
   (append '(org-data) org-element-all-elements org-element-all-objects))

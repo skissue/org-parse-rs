@@ -124,6 +124,13 @@
         (should (equal (aref (aref shared 0) i) (list :ref id)))
         (should (equal (org-dft-test--prop (aref nodes id) ":parent") '(:shared 0)))))))
 
+(ert-deftest org-dft-export-deep-headlines-by-default ()
+  (let* ((nodes (org-dft-test--nodes "*************** Deep\n"))
+         (headline (aref nodes 1)))
+    (should (equal (plist-get headline :kind) "headline"))
+    (should (equal (org-dft-test--prop headline ":level") 15))
+    (should (equal (org-dft-test--prop headline ":true-level") 15))))
+
 (ert-deftest org-dft-export-buffer-settings ()
   (let* ((text "#+TODO: A | B\n#+STARTUP: align\n* A\n|a|b|\n")
          (nodes (org-dft-test--nodes text)))

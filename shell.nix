@@ -11,7 +11,7 @@ let
   org-emacs = pkgs.writeShellScriptBin "org-emacs" ''
     unset EMACSLOADPATH EMACSNATIVELOADPATH
     exec ${pkgs.emacs-nox}/bin/emacs -Q --batch -L ${org} \
-      -l org -l org-element -l org-inlinetask "$@"
+      -l org -l org-element "$@"
   '';
 in
 pkgs.mkShell {
