@@ -20,6 +20,10 @@ pkgs.mkShell {
     cargo
     rustfmt
     clippy
+    lld
+    wasm-bindgen-cli
+    nodejs
+    esbuild
     emacs-nox
     org-emacs
   ];

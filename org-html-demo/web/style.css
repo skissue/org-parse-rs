@@ -1,0 +1,80 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  color: #1c2535;
+  font: 16px/1.6 system-ui, sans-serif;
+}
+section {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+section:first-child {
+  background: #f8f9fc;
+  border-right: 1px solid #dce1e9;
+}
+header, #download {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+  font-weight: 600;
+}
+header {
+  padding: 0 22px;
+  height: 56px;
+  border-bottom: 1px solid #dce1e9;
+  background: white;
+}
+svg {
+  width: 19px;
+  fill: none;
+  stroke: #3458c5;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+a { color: #3458c5; text-underline-offset: 3px; }
+#download {
+  margin-left: auto;
+  font-size: 13px;
+  text-decoration: none;
+  gap: 6px;
+}
+#download svg { width: 16px; }
+#download:not([href]) { display: none; }
+#editor { min-height: 0; }
+#editor .cm-editor { height: 100%; outline: none; }
+#editor .cm-scroller { overflow: auto; font: 14px/1.75 monospace; }
+#editor .cm-content { padding: 22px 20px 22px 10px; caret-color: #3458c5; }
+#editor .cm-gutters { background: none; border: 0; color: #778299; }
+#editor .cm-lineNumbers div { min-width: 44px; }
+article {
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 32px clamp(24px, 4vw, 72px);
+  color: #344054;
+}
+article > :first-child { margin-top: 0; }
+article [role="alert"] { color: #b33c28; }
+h1, h2, h3, h4, h5, h6 { line-height: 1.2; letter-spacing: -.025em; color: #182135; }
+h1 { font-size: 2.1em; margin-bottom: .5em; }
+h2 { font-size: 1.35em; margin: 1.4em 0 .5em; }
+ul, ol { padding-left: 1.4em; margin: .5em 0; }
+li::marker { color: #3458c5; }
+li p { margin: .2em 0; }
+blockquote { margin: 1.5em 0; padding-left: 1em; border-left: 3px solid #809bec; }
+table { width: 100%; border-collapse: collapse; }
+td { padding: 6px 10px; border-bottom: 1px solid #e0e5ee; }
+code, pre { background: #f2f5fa; }
+pre { padding: 1em; overflow: auto; }
+@media (max-width: 760px) {
+  body { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+  header { height: 44px; padding: 0 16px; }
+  section:first-child { border: 0; border-bottom: 1px solid #dce1e9; }
+  article { font-size: 15px; padding: 18px; }
+}
