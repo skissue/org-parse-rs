@@ -57,8 +57,13 @@ impl<'s> Parser<'s, '_> {
                         }
                         len += line.len();
                     }
+                    // A CR-only line doesn't interrupt a paragraph, but trailing
+                    // whitespace lines lie outside its contents in Org.
+                    let paragraph = &body[..len];
+                    let last = paragraph.trim_end_matches([' ', '\t', '\r', '\n']).len();
+                    let contents = &paragraph[..last + first_line(&paragraph[last..]).len()];
                     (
-                        Kind::Paragraph(self.objects(&body[..len], Context::Standard)),
+                        Kind::Paragraph(self.objects(contents, Context::Standard)),
                         len,
                     )
                 });
@@ -147,7 +152,7 @@ impl<'s> Parser<'s, '_> {
         }
         if let Some((key, value)) = keyword(line) {
             if key.eq_ignore_ascii_case("BEGIN") {
-                return self.dynamic_block(text, value);
+                return self.dynamic_block(text, line);
             }
             return Some((
                 Kind::Keyword {

@@ -80,18 +80,38 @@ impl<'s> Parser<'s, '_> {
         }
     }
 
-    pub(super) fn dynamic_block(&self, text: &'s str, arguments: &'s str) -> Match<'s> {
+    pub(super) fn dynamic_block(&self, text: &'s str, line: &'s str) -> Match<'s> {
+        let arguments = line
+            .split_once(':')?
+            .1
+            .trim_start_matches([' ', '\t'])
+            .trim_end_matches('\n');
         let (name, rest) = split_name(arguments);
         if name.is_empty() {
             return None;
         }
-        let (contents, len) = delimited(text, |s| s.eq_ignore_ascii_case("#+end:"))?;
+        let (contents, len) = delimited(text, |s| {
+            s.strip_suffix(':')
+                .unwrap_or(s)
+                .eq_ignore_ascii_case("#+end")
+        })?;
+        // Org requires both a separator and a nonempty capture, so an
+        // all-blank argument leaves the final blank in the capture.
+        let parameters = rest
+            .strip_prefix([' ', '\t'])
+            .filter(|s| !s.is_empty())
+            .map(|s| {
+                let args = s.trim_start_matches([' ', '\t']);
+                if args.is_empty() {
+                    &s[s.len() - 1..]
+                } else {
+                    args
+                }
+            });
         Some((
             Kind::DynamicBlock {
                 name,
-                parameters: rest
-                    .strip_prefix([' ', '\t'])
-                    .map(|s| s.trim_start_matches([' ', '\t'])),
+                parameters,
                 body: self.body(contents),
             },
             len,

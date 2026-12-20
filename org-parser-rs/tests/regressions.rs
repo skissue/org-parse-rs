@@ -311,6 +311,13 @@ fn dollar_boundary_preserves_the_following_display_math() {
 }
 
 #[test]
+fn macro_whitespace_collapses_before_splitting_arguments() {
+    let doc = parse("{{{m(  a\n  b , c  )}}}");
+    let [args] = exactly(objects!(&doc, O::Macro { args, .. } => args));
+    assert_eq!(args, &["a b ", " c"]);
+}
+
+#[test]
 fn invalid_macro_and_backend_names_leave_nested_markup_visible() {
     let doc = parse("{{{mé(*β*)}}} @@é: *β* @@");
     let section = doc.preamble.unwrap();
@@ -350,6 +357,19 @@ fn literal_blocks_do_not_set_todo_keywords() {
     let doc = parse("#+begin_example\n#+TODO: WAIT | DONE\n#+end_example\n* WAIT test");
     assert!(doc.headings[0].heading.todo.is_none());
     assert_eq!(doc.headings[0].heading.raw_title, "WAIT test");
+}
+
+#[test]
+fn dynamic_block_accepts_a_closer_without_a_colon() {
+    let doc = parse("#+begin: chart\n#+end\n");
+    assert_elements!(doc.preamble.unwrap().elements, [E::DynamicBlock { .. }]);
+}
+
+#[test]
+fn dynamic_block_preserves_trailing_argument_spaces() {
+    let doc = parse("#+begin: chart  :scope tree \n#+end:\n");
+    let [args] = exactly(elements!(&doc, E::DynamicBlock { parameters, .. } => *parameters));
+    assert_eq!(args, Some(":scope tree "));
 }
 
 #[test]
@@ -436,6 +456,19 @@ fn babel_headers_do_not_extend_the_keyword_name() {
     };
     assert_eq!(call.inside_header, Some(":results output"));
     assert_eq!(call.arguments, "x=1");
+}
+
+#[test]
+fn trailing_crlf_blank_lines_end_paragraph_contents_without_adding_post_blank() {
+    let text = "a\r\n\r\nb\r\n\r\n";
+    let doc = parse(text);
+    let [paragraph] = exactly(elements!(&doc, E::Paragraph(_)));
+    assert_eq!(paragraph.span, 0..text.len());
+    assert_eq!(paragraph.post_blank, 0);
+    let E::Paragraph(objects) = &paragraph.kind else {
+        unreachable!()
+    };
+    assert_objects!(objects, [O::Text("a\r\n\r\nb\r\n")]);
 }
 
 #[test]

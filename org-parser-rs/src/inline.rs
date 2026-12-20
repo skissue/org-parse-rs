@@ -380,7 +380,13 @@ fn macro_call(text: &str) -> Match<'_> {
     Some((Kind::Macro { name, args }, text.len() - tail.len()))
 }
 
-fn macro_arguments(mut rest: &str) -> Vec<String> {
+fn macro_arguments(text: &str) -> Vec<String> {
+    let normalized = text
+        .split([' ', '\t', '\r', '\n'])
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let mut rest = normalized.as_str();
     let mut args = Vec::new();
     let mut arg = String::new();
     while let Some((part, tail)) = rest.split_once(',') {
