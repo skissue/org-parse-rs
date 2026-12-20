@@ -43,6 +43,7 @@ dependencies = [
 name = "org-dft"
 version = "0.1.0"
 dependencies = [
+ "org-parser-rs",
  "serde_json",
 ]
 
