@@ -1,5 +1,6 @@
-- Match `org-element-parse-buffer` in Org 9.8.13 for whole documents at full depth. Every parsing difference is a bug, even when the syntax draft or a helper disagrees.
+- Match `org-element-parse-buffer` in Org 9.8.13 for whole documents at full depth. Every difference in supported configurations is a bug, even when the syntax draft or a helper disagrees.
 - Use `org-emacs` inside `nix-shell` for reference checks. Plain `emacs` loads its bundled Org.
+- Enable `org-inlinetask` only when the parser opts in. Skip comparisons that combine inline tasks with odd-only levels: `try_parse` deliberately rejects them.
 - Use red/green TDD. Watch the test fail before changing parser behavior. Leave it enabled once it passes.
 - Keep translated Org cases in `org-conformance/tests/cases` (GPL-3.0-or-later) and original regressions in `org-parser-rs/tests` (MIT). The conformance crate may dev-depend on the parser, never the reverse.
 - Use Conventional Commits. Include a scope for changes to a specific component (`fix(thingy): broken thing`) and omit it for project-wide changes (`feat: xyz`).
