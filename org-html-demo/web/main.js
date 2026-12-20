@@ -1,6 +1,11 @@
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { EditorView, keymap, lineNumbers } from "@codemirror/view";
+import hljs from "highlight.js/lib/common";
+import lisp from "highlight.js/lib/languages/lisp";
 import init, { render_editor } from "./org_html_demo.js";
+
+hljs.registerLanguage("lisp", lisp);
+hljs.registerAliases(["emacs-lisp", "elisp"], { languageName: "lisp" });
 
 const example = String.raw`#+title: Watching the Perseids
 
@@ -38,6 +43,12 @@ function render(doc) {
   }
   const page = new DOMParser().parseFromString(html, "text/html");
   preview.replaceChildren(...page.body.childNodes);
+  for (const code of preview.querySelectorAll('pre > code[class^="language-"]')) {
+    const language = code.className.slice("language-".length);
+    if (hljs.getLanguage(language)) {
+      code.innerHTML = hljs.highlight(code.textContent, { language }).value;
+    }
+  }
   download.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
 }
 

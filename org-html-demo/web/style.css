@@ -1,3 +1,5 @@
+@import "highlight.js/styles/github.css";
+
 * { box-sizing: border-box; }
 body {
   margin: 0;
@@ -71,7 +73,7 @@ blockquote { margin: 1.5em 0; padding-left: 1em; border-left: 3px solid #809bec;
 table { width: 100%; border-collapse: collapse; }
 td { padding: 6px 10px; border-bottom: 1px solid #e0e5ee; }
 code, pre { background: #f2f5fa; }
-pre { padding: 1em; overflow: auto; }
+pre { padding: 1em; overflow: auto; font: 14px/1.6 monospace; }
 @media (max-width: 760px) {
   body { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
   header { height: 44px; padding: 0 16px; }
