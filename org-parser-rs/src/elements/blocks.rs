@@ -1,5 +1,6 @@
 use super::{Kind, Match, delimited};
-use crate::{Context, Numbering, Parser, Switches, syntax::is_space};
+use crate::syntax::{is_space, joins_latin_word};
+use crate::{Context, Count, Numbering, Parser, Switches};
 use std::borrow::Cow;
 
 pub(super) struct Block<'s> {
@@ -53,12 +54,12 @@ impl<'s> Parser<'s, '_> {
                 value: unescape(contents),
             },
             "EXAMPLE" => Kind::ExampleBlock {
-                switches: switches(arguments).0,
+                switches: switches(arguments, true).0,
                 value: unescape(contents),
             },
             "SRC" => {
                 let (language, rest) = split_name(arguments);
-                let (switches, parameters) = switches(rest.trim_start_matches([' ', '\t']));
+                let (switches, parameters) = switches(rest.trim_start_matches([' ', '\t']), false);
                 Kind::SrcBlock {
                     language: (!language.is_empty()).then_some(language),
                     switches,
@@ -111,7 +112,7 @@ fn unescape(text: &str) -> Cow<'_, str> {
     Cow::Owned(output)
 }
 
-fn switches(text: &str) -> (Switches<'_>, Option<&str>) {
+fn switches(text: &str, example: bool) -> (Switches<'_>, Option<&str>) {
     let mut rest = text;
     let mut numbering = None;
     let mut preserve_indent = false;
@@ -124,20 +125,21 @@ fn switches(text: &str) -> (Switches<'_>, Option<&str>) {
             "-k" => keep = true,
             "-r" => remove = true,
             "-n" | "+n" => {
-                let digits = tail.trim_start_matches(' ');
-                let count = digits.bytes().take_while(u8::is_ascii_digit).count();
-                let mut offset = 0;
-                if count > 0 {
-                    offset = digits[..count]
-                        .parse::<usize>()
-                        .unwrap_or(usize::MAX)
-                        .saturating_sub(1);
-                    tail = &digits[count..];
+                let mut start = Count::Small(1);
+                if let Some((count, after)) = Count::parse_prefix(tail.trim_start_matches(' ')) {
+                    // Source blocks split off parameters first. In examples, `-n 0x`
+                    // matches the bare switch, but `-n0x` has no word boundary.
+                    if !example || !after.starts_with(joins_latin_word) {
+                        start = count;
+                    } else if !tail.starts_with(' ') {
+                        break;
+                    }
+                    tail = after;
                 }
                 numbering.get_or_insert(if flag == "-n" {
-                    Numbering::New(offset)
+                    Numbering::New { start }
                 } else {
-                    Numbering::Continued(offset)
+                    Numbering::Continued { start }
                 });
             }
             "-l" => {

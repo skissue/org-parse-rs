@@ -138,6 +138,13 @@ mod example_block_parser {
 mod block_switches {
     use crate::support::*;
 
+    const NEW: Numbering<'static> = Numbering::New {
+        start: Count::Small(1),
+    };
+    const CONTINUED: Numbering<'static> = Numbering::Continued {
+        start: Count::Small(1),
+    };
+
     #[test]
     fn source_defaults() {
         let doc = parse("#+BEGIN_SRC emacs-lisp\n(+ 1 1)\n#+END_SRC");
@@ -176,7 +183,7 @@ mod block_switches {
     fn example_keeps_labels_without_using_them() {
         let doc = parse("#+BEGIN_EXAMPLE -n -r -k\nText.\n#+END_EXAMPLE");
         let [switches] = exactly(elements!(&doc, E::ExampleBlock { switches, .. } => switches));
-        assert!(matches!(switches.numbering, Some(Numbering::New(0))));
+        assert_eq!(switches.numbering, Some(NEW));
         assert!(switches.retain_labels);
         assert!(!switches.use_labels);
     }
@@ -185,7 +192,7 @@ mod block_switches {
     fn source_keeps_labels_without_using_them() {
         let doc = parse("#+BEGIN_SRC emacs-lisp -n -r -k\n(+ 1 1)\n#+END_SRC");
         let [switches] = exactly(elements!(&doc, E::SrcBlock { switches, .. } => switches));
-        assert!(matches!(switches.numbering, Some(Numbering::New(0))));
+        assert_eq!(switches.numbering, Some(NEW));
         assert!(switches.retain_labels);
         assert!(!switches.use_labels);
     }
@@ -194,7 +201,7 @@ mod block_switches {
     fn example_removes_labels_with_numbering() {
         let doc = parse("#+BEGIN_EXAMPLE -n -r\nText.\n#+END_EXAMPLE");
         let [switches] = exactly(elements!(&doc, E::ExampleBlock { switches, .. } => switches));
-        assert!(matches!(switches.numbering, Some(Numbering::New(0))));
+        assert_eq!(switches.numbering, Some(NEW));
         assert!(!switches.retain_labels);
         assert!(!switches.use_labels);
     }
@@ -203,7 +210,7 @@ mod block_switches {
     fn source_removes_labels_with_numbering() {
         let doc = parse("#+BEGIN_SRC emacs-lisp -n -r\n(+ 1 1)\n#+END_SRC");
         let [switches] = exactly(elements!(&doc, E::SrcBlock { switches, .. } => switches));
-        assert!(matches!(switches.numbering, Some(Numbering::New(0))));
+        assert_eq!(switches.numbering, Some(NEW));
         assert!(!switches.retain_labels);
         assert!(!switches.use_labels);
     }
@@ -212,7 +219,7 @@ mod block_switches {
     fn example_starts_numbering() {
         let doc = parse("#+BEGIN_EXAMPLE -n\nText.\n#+END_EXAMPLE");
         let [switches] = exactly(elements!(&doc, E::ExampleBlock { switches, .. } => switches));
-        assert!(matches!(switches.numbering, Some(Numbering::New(0))));
+        assert_eq!(switches.numbering, Some(NEW));
         assert!(switches.retain_labels);
         assert!(switches.use_labels);
     }
@@ -221,7 +228,7 @@ mod block_switches {
     fn source_starts_numbering() {
         let doc = parse("#+BEGIN_SRC emacs-lisp -n\n(+ 1 1)\n#+END_SRC");
         let [switches] = exactly(elements!(&doc, E::SrcBlock { switches, .. } => switches));
-        assert!(matches!(switches.numbering, Some(Numbering::New(0))));
+        assert_eq!(switches.numbering, Some(NEW));
         assert!(switches.retain_labels);
         assert!(switches.use_labels);
     }
@@ -230,7 +237,7 @@ mod block_switches {
     fn example_continues_numbering() {
         let doc = parse("#+BEGIN_EXAMPLE +n\nText.\n#+END_EXAMPLE");
         let [switches] = exactly(elements!(&doc, E::ExampleBlock { switches, .. } => switches));
-        assert!(matches!(switches.numbering, Some(Numbering::Continued(0))));
+        assert_eq!(switches.numbering, Some(CONTINUED));
         assert!(switches.retain_labels);
         assert!(switches.use_labels);
     }
@@ -239,7 +246,7 @@ mod block_switches {
     fn source_continues_numbering() {
         let doc = parse("#+BEGIN_SRC emacs-lisp +n\n(+ 1 1)\n#+END_SRC");
         let [switches] = exactly(elements!(&doc, E::SrcBlock { switches, .. } => switches));
-        assert!(matches!(switches.numbering, Some(Numbering::Continued(0))));
+        assert_eq!(switches.numbering, Some(CONTINUED));
         assert!(switches.retain_labels);
         assert!(switches.use_labels);
     }

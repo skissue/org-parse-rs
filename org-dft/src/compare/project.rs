@@ -646,8 +646,18 @@ fn append(slot: &mut Value, value: Value) {
 fn block_switches(n: &mut Value, s: &Switches<'_>) {
     n[":switches"] = json!(s.raw);
     n[":number-lines"] = match s.numbering {
-        Some(Numbering::New(i)) => json!({"cons": [sym("new"), i]}),
-        Some(Numbering::Continued(i)) => json!({"cons": [sym("continued"), i]}),
+        Some(numbering) => {
+            let kind = match numbering {
+                Numbering::New { .. } => "new",
+                Numbering::Continued { .. } => "continued",
+            };
+            let offset: Number = numbering
+                .offset()
+                .to_string()
+                .parse()
+                .expect("decimal offset");
+            json!({"cons": [sym(kind), offset]})
+        }
         None => Value::Null,
     };
     n[":preserve-indent"] = flag(s.preserve_indent);

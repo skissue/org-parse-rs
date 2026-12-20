@@ -870,6 +870,94 @@ fn list_counters_require_a_single_letter_or_decimal_digits() {
 }
 
 #[test]
+fn oversized_source_numbering_subtracts_one_across_trailing_zeros() {
+    let doc = parse("#+begin_src text -n 0001000000000000000000000000000000 -i\nx\n#+end_src");
+    let [switches] = exactly(elements!(&doc, E::SrcBlock { switches, .. } => switches));
+    let numbering = switches.numbering.unwrap();
+    assert!(matches!(
+        numbering,
+        Numbering::New {
+            start: Count::Large("1000000000000000000000000000000")
+        }
+    ));
+    assert_eq!(
+        numbering.offset().to_string(),
+        "999999999999999999999999999999"
+    );
+    assert!(switches.preserve_indent);
+}
+
+#[test]
+fn oversized_offset_decrements_the_last_nonzero_digit_and_keeps_the_prefix() {
+    let doc = parse("#+begin_example +n 12345678901234567890123456000\nx\n#+end_example");
+    let [numbering] =
+        exactly(elements!(&doc, E::ExampleBlock { switches, .. } => switches.numbering.unwrap()));
+    assert_eq!(
+        numbering.offset().to_string(),
+        "12345678901234567890123455999"
+    );
+}
+
+#[test]
+fn only_example_numbering_requires_a_word_boundary_after_the_count() {
+    let doc = parse(
+        "#+begin_example -n 0x\nx\n#+end_example\n\
+         #+begin_example +n 000abc\nx\n#+end_example\n\
+         #+begin_example -n0x\nx\n#+end_example\n\
+         #+begin_src text -n 0x\nx\n#+end_src",
+    );
+    let [new, continued, attached] =
+        exactly(elements!(&doc, E::ExampleBlock { switches, .. } => switches.numbering));
+    assert_eq!(new.unwrap().offset().to_string(), "0");
+    assert_eq!(continued.unwrap().offset().to_string(), "0");
+    assert!(attached.is_none());
+    let [(source, parameters)] = exactly(
+        elements!(&doc, E::SrcBlock { switches, parameters, .. } => (switches, *parameters)),
+    );
+    assert_eq!(source.numbering.unwrap().offset().to_string(), "-1");
+    assert_eq!(parameters, Some("x"));
+}
+
+#[test]
+fn zero_example_numbering_has_a_negative_offset() {
+    let doc = parse("#+begin_example +n 000\nx\n#+end_example");
+    let [switches] = exactly(elements!(&doc, E::ExampleBlock { switches, .. } => switches));
+    let numbering = switches.numbering.unwrap();
+    assert!(matches!(
+        numbering,
+        Numbering::Continued {
+            start: Count::Small(0)
+        }
+    ));
+    assert_eq!(numbering.offset().to_string(), "-1");
+}
+
+#[test]
+fn block_numbering_keeps_the_first_switch_across_the_u64_boundary() {
+    let doc = parse(
+        "#+begin_src text -n 18446744073709551615\nx\n#+end_src\n\
+                     #+begin_example +n18446744073709551616 -n 1\nx\n#+end_example",
+    );
+    let [source, example] = exactly(
+        elements!(&doc, E::SrcBlock { switches, .. } | E::ExampleBlock { switches, .. } => switches.numbering.unwrap()),
+    );
+    assert!(matches!(
+        source,
+        Numbering::New {
+            start: Count::Small(u64::MAX)
+        }
+    ));
+    assert_eq!(source.offset().to_string(), "18446744073709551614");
+    assert!(matches!(
+        example,
+        Numbering::Continued {
+            start: Count::Large("18446744073709551616")
+        }
+    ));
+    assert_eq!(example.offset().to_string(), "18446744073709551615");
+}
+
+#[test]
 fn radio_target_parses_only_minimal_markup() {
     let doc = parse(r"<<<*bold* \alpha [12%] src_a{b} {{{test}}}>>>");
     let [contents] = exactly(objects!(&doc, O::RadioTarget { contents, .. } => contents));

@@ -225,18 +225,41 @@ pub struct TableCell<'s> {
 #[derive(Debug)]
 pub struct Switches<'s> {
     pub raw: Option<&'s str>,
-    pub numbering: Option<Numbering>,
+    pub numbering: Option<Numbering<'s>>,
     pub preserve_indent: bool,
     pub retain_labels: bool,
     pub use_labels: bool,
     pub label_format: Option<&'s str>,
 }
 
-/// The number of lines preceding the first line of a numbered block.
-#[derive(Debug, Clone, Copy)]
-pub enum Numbering {
-    New(usize),
-    Continued(usize),
+/// The `-n` or `+n` switch and its start value (default 1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Numbering<'s> {
+    New { start: Count<'s> },
+    Continued { start: Count<'s> },
+}
+
+impl Numbering<'_> {
+    /// Format Org's `:number-lines` offset, one less than the switch value.
+    /// Keeping the start in the tree lets even very large values borrow the source.
+    pub fn offset(self) -> impl fmt::Display {
+        let (Self::New { start } | Self::Continued { start }) = self;
+        fmt::from_fn(move |f| match start {
+            Count::Small(n) => write!(f, "{}", i128::from(n) - 1),
+            Count::Large(digits) => {
+                // Decrement the last nonzero digit, then turn trailing zeros into nines.
+                let significant = digits.trim_end_matches('0');
+                if significant != "1" {
+                    let (prefix, last) = significant.split_at(significant.len() - 1);
+                    write!(f, "{prefix}{}", last.as_bytes()[0] - b'1')?;
+                }
+                for _ in significant.len()..digits.len() {
+                    f.write_str("9")?;
+                }
+                Ok(())
+            }
+        })
+    }
 }
 
 #[derive(Debug)]

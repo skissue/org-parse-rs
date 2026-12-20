@@ -61,6 +61,18 @@ fn compares_heading_times_separately_from_planning_elements() {
 
 #[test]
 #[ignore = "requires org-emacs from nix-shell"]
+fn compares_unbounded_counts_and_signed_block_offsets() {
+    let digits = "9".repeat(310);
+    check_stdin(&format!(
+        "<2026-01-01 ++18446744073709551616d/18446744073709551617m --{digits}w>\n\n\
+         1. [@000{digits}] [X] item\n\n\
+         #+begin_src text -n 0\nx\n#+end_src\n\
+         #+begin_example +n {digits}000\nx\n#+end_example\n"
+    ));
+}
+
+#[test]
+#[ignore = "requires org-emacs from nix-shell"]
 fn checks_stdin_with_the_rust_parser() {
     check_stdin(concat!(
         "# comment\n\n:PROPERTIES:\n:Detached: yes\n:END:\n",
