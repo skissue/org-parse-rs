@@ -1,5 +1,6 @@
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
-import { EditorView, keymap, lineNumbers } from "@codemirror/view";
+import { StateEffect } from "@codemirror/state";
+import { Decoration, EditorView, keymap, lineNumbers, ViewPlugin } from "@codemirror/view";
 import hljs from "highlight.js/lib/common";
 import lisp from "highlight.js/lib/languages/lisp";
 import init, { render_editor } from "./org_html_demo.js";
@@ -30,17 +31,18 @@ const download = document.querySelector("#download");
 
 function render(doc) {
   URL.revokeObjectURL(download.href);
-  let html;
+  let result;
   try {
-    html = render_editor(doc.toString());
+    result = render_editor(doc.toString());
   } catch (error) {
     download.removeAttribute("href");
     const message = document.createElement("p");
     message.setAttribute("role", "alert");
     message.textContent = `Cannot preview: ${error.message}.`;
     preview.replaceChildren(message);
-    return;
+    return Decoration.none;
   }
+  const [html, marks] = JSON.parse(result);
   const page = new DOMParser().parseFromString(html, "text/html");
   preview.replaceChildren(...page.body.childNodes);
   for (const code of preview.querySelectorAll('pre > code[class^="language-"]')) {
@@ -50,7 +52,19 @@ function render(doc) {
     }
   }
   download.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+
+  const ranges = marks.map(([from, to, kind]) =>
+    Decoration.mark({ class: `org-${kind}` }).range(from, to)
+  );
+  return Decoration.set(ranges, true);
 }
+
+const org = ViewPlugin.define(view => ({
+  decorations: render(view.state.doc),
+  update(update) {
+    if (update.docChanged) this.decorations = render(update.state.doc);
+  },
+}), { decorations: plugin => plugin.decorations });
 
 const editor = new EditorView({
   parent: document.querySelector("#editor"),
@@ -61,17 +75,12 @@ const editor = new EditorView({
     lineNumbers(),
     history(),
     keymap.of([...defaultKeymap, ...historyKeymap]),
-    EditorView.updateListener.of(update => {
-      if (update.docChanged && ready) render(update.state.doc);
-    }),
   ],
 });
 
-let ready = false;
 try {
   await init();
-  ready = true;
-  render(editor.state.doc);
+  editor.dispatch({ effects: StateEffect.appendConfig.of(org) });
 } catch (error) {
   preview.textContent = `Could not load the preview: ${error.message}`;
 }

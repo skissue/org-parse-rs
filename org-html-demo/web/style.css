@@ -55,6 +55,18 @@ a { color: #3458c5; text-underline-offset: 3px; }
 #editor .cm-content { padding: 22px 20px 22px 10px; caret-color: #3458c5; }
 #editor .cm-gutters { background: none; border: 0; color: #778299; }
 #editor .cm-lineNumbers div { min-width: 44px; }
+.org-heading, .org-bullet { color: #254ab4; font-weight: bold; }
+.org-subheading { color: #086866; font-weight: bold; }
+.org-meta, .org-script { color: #7844a0; }
+.org-tag, .org-table, .org-done { color: #087467; }
+.org-todo { color: #b33c28; }
+.org-comment { color: #667187; font-style: italic; }
+.org-bold { font-weight: bold; }
+.org-italic { font-style: italic; }
+.org-underline { text-decoration: underline; }
+.org-strike { text-decoration: line-through; }
+.org-link { color: #3458c5; text-decoration: underline; text-underline-offset: 2px; }
+.org-code { color: #854019; }
 article {
   overflow: auto;
   overflow-wrap: anywhere;

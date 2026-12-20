@@ -1,3 +1,5 @@
+#[cfg(any(target_arch = "wasm32", test))]
+mod highlight;
 mod html;
 
 pub fn export_html(source: &str) -> Result<String, org_parser_rs::ParseError> {
@@ -8,5 +10,9 @@ pub fn export_html(source: &str) -> Result<String, org_parser_rs::ParseError> {
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub fn render_editor(source: &str) -> Result<String, wasm_bindgen::JsError> {
-    Ok(export_html(source)?)
+    let doc = org_parser_rs::try_parse(source)?;
+    Ok(serde_json::to_string(&(
+        html::render(&doc),
+        highlight::highlights(&doc),
+    ))?)
 }
