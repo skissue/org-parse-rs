@@ -7,4 +7,4 @@ publish = false
 
 [dependencies]
 org-parser-rs = { path = "../org-parser-rs" }
-serde_json = "1"
+serde_json = { version = "1", features = ["arbitrary_precision"] }

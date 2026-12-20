@@ -201,7 +201,7 @@ mod at_timestamp_p {
         ));
         assert_eq!(
             timestamp.repeater.map(|r| r.interval).map(|i| i.value),
-            Some(2)
+            Some(Count::Small(2))
         );
     }
 

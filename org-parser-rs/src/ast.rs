@@ -1,5 +1,45 @@
 use crate::time::{Planning, Timestamp};
-use std::{borrow::Cow, num::NonZeroUsize, ops::Range};
+use std::{borrow::Cow, fmt, num::NonZeroUsize, ops::Range};
+
+/// A nonnegative integer. Display prints the exact value without leading zeros.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Count<'s> {
+    Small(u64),
+    /// Decimal digits borrowed from the source for values above `u64::MAX`.
+    Large(&'s str),
+}
+
+impl<'s> Count<'s> {
+    pub(crate) fn parse_prefix(text: &'s str) -> Option<(Self, &'s str)> {
+        let n = text.bytes().take_while(u8::is_ascii_digit).count();
+        if n == 0 {
+            return None;
+        }
+        let (digits, tail) = text.split_at(n);
+        let count = match digits.parse() {
+            Ok(value) => Self::Small(value),
+            Err(_) => Self::Large(digits.trim_start_matches('0')),
+        };
+        Some((count, tail))
+    }
+
+    /// Returns `None` if the value exceeds `u64::MAX`.
+    pub fn as_u64(self) -> Option<u64> {
+        match self {
+            Self::Small(value) => Some(value),
+            Self::Large(_) => None,
+        }
+    }
+}
+
+impl fmt::Display for Count<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Small(value) => value.fmt(f),
+            Self::Large(digits) => f.pad_integral(true, "", digits),
+        }
+    }
+}
 
 #[derive(Debug)]
 pub struct Document<'s> {

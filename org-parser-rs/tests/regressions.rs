@@ -526,7 +526,7 @@ fn uppercase_planning_repeater_is_a_year_only_on_the_headline() {
     assert_eq!(stamp.raw, scheduled.raw);
     let repeater = stamp.repeater.unwrap();
     assert!(matches!(repeater.kind, RepeatKind::Cumulate));
-    assert_eq!(repeater.interval.value, 1);
+    assert_eq!(repeater.interval.value, Count::Small(1));
     assert!(matches!(repeater.interval.unit, Unit::Year));
 }
 
@@ -552,14 +552,14 @@ fn headline_planning_matches_intervals_before_interpreting_their_case() {
     let scheduled = heading.scheduled.as_ref().unwrap();
     let repeat = scheduled.repeater.unwrap();
     assert!(matches!(repeat.kind, RepeatKind::Restart));
-    assert_eq!(repeat.interval.value, 2);
+    assert_eq!(repeat.interval.value, Count::Small(2));
     assert!(matches!(repeat.interval.unit, Unit::Year));
     let limit = repeat.deadline.unwrap();
-    assert_eq!(limit.value, 4);
+    assert_eq!(limit.value, Count::Small(4));
     assert!(matches!(limit.unit, Unit::Year));
     let warning = scheduled.warning.unwrap();
     assert!(warning.first_only);
-    assert_eq!(warning.interval.value, 3);
+    assert_eq!(warning.interval.value, Count::Small(3));
     assert!(matches!(warning.interval.unit, Unit::Year));
     let deadline = heading.deadline.as_ref().unwrap();
     let [plan] = exactly(elements!(&doc, E::Planning(p) => p));
@@ -586,9 +586,50 @@ fn interval_counts_require_digits_and_normalize_leading_zeros() {
     let doc = parse("<2026-01-01 +d -w +000d/00y -003w>");
     let [stamp] = exactly(objects!(&doc, O::Timestamp(t) => t));
     let repeat = stamp.repeater.unwrap();
-    assert_eq!(repeat.interval.value, 0);
-    assert_eq!(repeat.deadline.unwrap().value, 0);
-    assert_eq!(stamp.warning.unwrap().interval.value, 3);
+    assert_eq!(repeat.interval.value, Count::Small(0));
+    assert_eq!(repeat.deadline.unwrap().value, Count::Small(0));
+    assert_eq!(stamp.warning.unwrap().interval.value, Count::Small(3));
+}
+
+#[test]
+fn interval_counts_are_numeric_through_u64_max() {
+    let doc = parse("<2026-01-01 ++00018446744073709551615h/4294967296y -0007d>");
+    let [stamp] = exactly(objects!(&doc, O::Timestamp(t) => t));
+    let repeat = stamp.repeater.unwrap();
+    assert_eq!(repeat.interval.value.as_u64(), Some(u64::MAX));
+    assert_eq!(repeat.interval.value.to_string(), "18446744073709551615");
+    assert_eq!(repeat.deadline.unwrap().value, Count::Small(4_294_967_296));
+    let warning = stamp.warning.unwrap();
+    assert_eq!(warning.interval.value.as_u64(), Some(7));
+    assert_eq!(warning.interval.value.to_string(), "7");
+}
+
+#[test]
+fn oversized_intervals_win_before_later_small_matches() {
+    let doc = parse(
+        "<2026-01-01 .+00018446744073709551616d/00340282366920938463463374607431768211456m \
+         --0012345678901234567890123456789012345678901234567890w +1y -2d>",
+    );
+    let [stamp] = exactly(objects!(&doc, O::Timestamp(t) => t));
+    let repeat = stamp.repeater.unwrap();
+    assert_eq!(repeat.interval.value.as_u64(), None);
+    assert_eq!(repeat.interval.value, Count::Large("18446744073709551616"));
+    assert_eq!(repeat.interval.value.to_string(), "18446744073709551616");
+    assert!(matches!(repeat.kind, RepeatKind::Restart));
+    assert!(matches!(repeat.interval.unit, Unit::Day));
+    let deadline = repeat.deadline.unwrap();
+    assert_eq!(
+        deadline.value.to_string(),
+        "340282366920938463463374607431768211456"
+    );
+    assert!(matches!(deadline.unit, Unit::Month));
+    let warning = stamp.warning.unwrap();
+    assert!(warning.first_only);
+    assert_eq!(
+        warning.interval.value.to_string(),
+        "12345678901234567890123456789012345678901234567890"
+    );
+    assert!(matches!(warning.interval.unit, Unit::Week));
 }
 
 #[test]

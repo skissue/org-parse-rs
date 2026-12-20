@@ -4,10 +4,17 @@
 use std::ops::Range;
 
 use org_parser_rs::{AffiliatedKind as A, ElementKind as E, ObjectKind as O, *};
-use serde_json::{Value, json};
+use serde_json::{Number, Value, json};
 
 fn sym(name: &str) -> Value {
     json!({"sym": name})
+}
+
+fn count(value: Count<'_>) -> Number {
+    match value {
+        Count::Small(n) => n.into(),
+        Count::Large(digits) => digits.parse().expect("normalized decimal count"),
+    }
 }
 
 fn flag(value: bool) -> Value {
@@ -697,7 +704,7 @@ fn timestamp(n: &mut Value, t: &Timestamp<'_>) {
         ("repeater-deadline", t.repeater.and_then(|r| r.deadline)),
         ("warning", t.warning.map(|w| w.interval)),
     ] {
-        n[format!(":{name}-value")] = json!(interval.map(|i| i.value));
+        n[format!(":{name}-value")] = json!(interval.map(|i| count(i.value)));
         n[format!(":{name}-unit")] = match interval.map(|i| i.unit) {
             Some(Unit::Hour) => sym("hour"),
             Some(Unit::Day) => sym("day"),

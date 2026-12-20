@@ -642,7 +642,7 @@ mod get_repeat {
         ));
         assert_eq!(
             timestamp.repeater.map(|r| r.interval).map(|i| i.value),
-            Some(2)
+            Some(Count::Small(2))
         );
     }
 
@@ -667,7 +667,7 @@ mod get_repeat {
         ));
         assert_eq!(
             timestamp.repeater.map(|r| r.interval).map(|i| i.value),
-            Some(2)
+            Some(Count::Small(2))
         );
     }
 
@@ -699,7 +699,7 @@ mod get_repeat {
         ));
         assert_eq!(
             timestamp.repeater.map(|r| r.interval).map(|i| i.value),
-            Some(2)
+            Some(Count::Small(2))
         );
     }
 

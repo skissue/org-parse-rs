@@ -1,4 +1,4 @@
-use crate::ElementKind;
+use crate::{Count, ElementKind};
 
 #[derive(Debug, Default)]
 pub struct Planning<'s> {
@@ -13,8 +13,8 @@ pub struct Timestamp<'s> {
     pub start: TimestampStart<'s>,
     pub time: Option<Time>,
     pub end: Option<TimestampEnd>,
-    pub repeater: Option<Repeater>,
-    pub warning: Option<Warning>,
+    pub repeater: Option<Repeater<'s>>,
+    pub warning: Option<Warning<'s>>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -47,10 +47,10 @@ pub struct Time {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct Repeater {
+pub struct Repeater<'s> {
     pub kind: RepeatKind,
-    pub interval: Interval,
-    pub deadline: Option<Interval>,
+    pub interval: Interval<'s>,
+    pub deadline: Option<Interval<'s>>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -61,14 +61,14 @@ pub enum RepeatKind {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct Warning {
+pub struct Warning<'s> {
     pub first_only: bool,
-    pub interval: Interval,
+    pub interval: Interval<'s>,
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct Interval {
-    pub value: usize,
+pub struct Interval<'s> {
+    pub value: Count<'s>,
     pub unit: Unit,
 }
 
@@ -87,10 +87,9 @@ pub(crate) enum Case {
     Fold,
 }
 
-fn interval(text: &str, case: Case) -> Option<(Interval, &str)> {
-    let n = text.bytes().take_while(u8::is_ascii_digit).count();
-    let value = text[..n].parse().ok()?;
-    let unit = match text.as_bytes().get(n)? {
+fn interval(text: &str, case: Case) -> Option<(Interval<'_>, &str)> {
+    let (value, tail) = Count::parse_prefix(text)?;
+    let unit = match tail.as_bytes().first()? {
         b'h' => Unit::Hour,
         b'd' => Unit::Day,
         b'w' => Unit::Week,
@@ -100,10 +99,10 @@ fn interval(text: &str, case: Case) -> Option<(Interval, &str)> {
         b'H' | b'D' | b'W' | b'M' | b'Y' if case == Case::Fold => Unit::Year,
         _ => return None,
     };
-    Some((Interval { value, unit }, &text[n + 1..]))
+    Some((Interval { value, unit }, &tail[1..]))
 }
 
-fn repeater(raw: &str, case: Case) -> Option<Repeater> {
+fn repeater(raw: &str, case: Case) -> Option<Repeater<'_>> {
     raw.match_indices('+').find_map(|(i, _)| {
         let kind = if raw[..i].ends_with('+') {
             RepeatKind::CatchUp
@@ -125,7 +124,7 @@ fn repeater(raw: &str, case: Case) -> Option<Repeater> {
     })
 }
 
-fn warning(raw: &str, case: Case) -> Option<Warning> {
+fn warning(raw: &str, case: Case) -> Option<Warning<'_>> {
     raw.match_indices('-').find_map(|(i, _)| {
         let (interval, _) = interval(&raw[i + 1..], case)?;
         Some(Warning {

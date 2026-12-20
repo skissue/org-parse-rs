@@ -202,7 +202,7 @@ mod timestamp_parser {
         ));
         assert_eq!(
             timestamp.repeater.and_then(|r| r.deadline).map(|i| i.value),
-            Some(2)
+            Some(Count::Small(2))
         );
         assert!(matches!(
             timestamp.repeater.map(|r| r.kind),
@@ -238,7 +238,7 @@ mod timestamp_parser {
         ));
         assert_eq!(
             timestamp.repeater.and_then(|r| r.deadline).map(|i| i.value),
-            Some(2)
+            Some(Count::Small(2))
         );
         assert!(matches!(
             timestamp.repeater.map(|r| r.kind),
