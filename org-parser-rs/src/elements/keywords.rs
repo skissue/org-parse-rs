@@ -65,10 +65,10 @@ impl<'s> Parser<'s, '_> {
             let (key, value) = rest.split_once(':')?;
             (key, None, value)
         };
-        let value = tail.trim_matches([' ', '\t', '\n']);
+        let value = tail.trim_matches([' ', '\t', '\r', '\n']);
         match key.to_ascii_uppercase().as_str() {
             "CAPTION" => Some(Kind::Caption {
-                long: self.objects(value, Context::Keyword),
+                long: self.objects(tail.trim_matches([' ', '\t', '\n']), Context::Keyword),
                 short: self.objects(extra.unwrap_or_default(), Context::Keyword),
             }),
             "RESULTS" => Some(Kind::Results { hash: extra, value }),

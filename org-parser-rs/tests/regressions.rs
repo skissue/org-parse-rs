@@ -495,6 +495,27 @@ fn a_tab_after_the_hash_breaks_a_comment() {
 }
 
 #[test]
+fn indented_crlf_blank_belongs_to_the_list_not_its_last_item() {
+    let doc = parse(" - item\r\n   \r\n next\r\n");
+    let [list] = exactly(elements!(&doc, E::PlainList { .. }));
+    assert_eq!(list.post_blank, 1);
+    let E::PlainList { items, .. } = &list.kind else {
+        unreachable!()
+    };
+    assert_eq!(items[0].span, 0..9);
+}
+
+#[test]
+fn crlf_results_have_an_empty_value() {
+    let doc = parse("#+RESULTS:\r\ntext");
+    let [paragraph] = exactly(elements!(&doc, E::Paragraph(_)));
+    assert!(matches!(
+        paragraph.affiliated[0].kind,
+        org_parser_rs::AffiliatedKind::Results { value: "", .. }
+    ));
+}
+
+#[test]
 fn spaced_short_caption_starts_the_next_paragraph() {
     let doc = parse("A\n#+CAPTION[one two]: cap\nB");
     let section = doc.preamble.unwrap();

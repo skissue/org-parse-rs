@@ -114,6 +114,11 @@ impl<'s> Parser<'s, '_> {
             }
             if indent(line) > column {
                 cursor += enclosed_len(rest, trimmed).unwrap_or(line.len());
+                // An indented CR-only line can continue the list without
+                // extending the item's contents.
+                if trimmed.trim_matches([' ', '\t', '\r']).is_empty() {
+                    continue;
+                }
             } else if indent(line) == column
                 && let Some(next) = bullet(line)
             {
