@@ -1,5 +1,11 @@
 @import "highlight.js/styles/github.css";
 
+@font-face {
+  font-family: "STIX Two Math";
+  src: url("@fontsource/stix-two-math/files/stix-two-math-latin-400-normal.woff2") format("woff2");
+  font-display: swap;
+}
+
 * { box-sizing: border-box; }
 body {
   margin: 0;
@@ -86,6 +92,9 @@ table { width: 100%; border-collapse: collapse; }
 td { padding: 6px 10px; border-bottom: 1px solid #e0e5ee; }
 code, pre { background: #f2f5fa; }
 pre { padding: 1em; overflow: auto; font: 14px/1.6 monospace; }
+math { font-family: "STIX Two Math", math; font-size: 1.2em; }
+.latex:has(math[display="block"]) { display: block; overflow-x: auto; padding: .3em 0; }
+math[display="block"] { min-width: max-content; }
 @media (max-width: 760px) {
   body { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
   header { height: 44px; padding: 0 16px; }

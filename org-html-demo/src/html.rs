@@ -83,6 +83,11 @@ impl Html<'_> {
                     language, value, ..
                 } => self.code_block(*language, value),
                 E::ExampleBlock { value, .. } => self.code_block(None, value),
+                E::LatexEnvironment(value) => {
+                    self.out.push_str("<div class=\"latex\">");
+                    self.text(value.trim_end());
+                    self.out.push_str("</div>");
+                }
                 E::FixedWidth(value) => {
                     self.out.push_str("<pre>");
                     self.text(value);
@@ -161,6 +166,11 @@ impl Html<'_> {
                     self.text(value);
                     self.out.push_str("</code>");
                 }
+                O::LatexFragment(value) => {
+                    self.out.push_str("<span class=\"latex\">");
+                    self.text(value);
+                    self.out.push_str("</span>");
+                }
                 O::LineBreak => self.out.push_str("<br>\n"),
                 O::Link(link) => self.link(link),
                 _ => self.text(&self.source[object.span.start..end]),
@@ -188,6 +198,34 @@ impl Html<'_> {
             self.out.push_str("</a>");
         }
     }
+}
+
+#[test]
+fn marks_only_parsed_math_and_keeps_the_escaped_tex() {
+    let html = crate::export_html(
+        r"Compare $x < y$ with \(y^2\), ~$z$~ and =$$q$$=.
+
+\[x + y\]
+$$x^2$$
+
+\begin{align*}
+x &= y
+\end{align*}
+
+#+begin_src text
+$literal$
+#+end_src",
+    )
+    .unwrap();
+    assert!(html.contains(r#"Compare <span class="latex">$x &lt; y$</span> with <span class="latex">\(y^2\)</span>, <code>$z$</code> and <code>$$q$$</code>."#));
+    assert!(html.contains(r#"<span class="latex">\[x + y\]</span>"#));
+    assert!(html.contains(r#"<span class="latex">$$x^2$$</span>"#));
+    assert!(html.contains(
+        r#"<div class="latex">\begin{align*}
+x &amp;= y
+\end{align*}</div>"#
+    ));
+    assert!(html.contains("<code class=\"language-text\">$literal$\n</code>"));
 }
 
 #[test]
