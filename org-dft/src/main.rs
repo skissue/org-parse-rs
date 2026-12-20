@@ -1,7 +1,7 @@
-//! Send each Org file (or one document on stdin) to the same Emacs worker.
+//! Check each Org file (or one document on stdin) against the same Emacs worker.
 
 use std::io::{self, BufRead, BufReader, Write};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command, ExitCode, Stdio};
 use std::{env, fs};
 
 use serde_json::{Value, json};
@@ -19,21 +19,21 @@ fn start_worker() -> io::Result<Child> {
         .map_err(|e| io::Error::new(e.kind(), format!("Could not start {emacs:?}: {e}")))
 }
 
-fn main() -> io::Result<()> {
+fn main() -> io::Result<ExitCode> {
     let mut worker = start_worker()?;
-    let result = parse_documents(&mut worker);
+    let result = check_documents(&mut worker);
     if result.is_err() {
         let _ = worker.kill();
     }
     let status = worker.wait()?;
-    result?;
+    let code = result?;
     if !status.success() {
         return Err(io::Error::other(format!("Emacs exited with {status}")));
     }
-    Ok(())
+    Ok(code)
 }
 
-fn parse_documents(worker: &mut Child) -> io::Result<()> {
+fn check_documents(worker: &mut Child) -> io::Result<ExitCode> {
     let mut requests = worker.stdin.take().unwrap();
     let mut replies = BufReader::new(worker.stdout.take().unwrap());
     let mut paths: Vec<_> = env::args_os().skip(1).collect();
@@ -41,11 +41,30 @@ fn parse_documents(worker: &mut Child) -> io::Result<()> {
         paths.push("-".into());
     }
 
+    let mut out = io::stdout().lock();
+    let mut code = ExitCode::SUCCESS;
     for (id, path) in paths.into_iter().enumerate() {
-        let text = if path == "-" {
-            io::read_to_string(io::stdin())?
+        let input = if path == "-" {
+            io::read_to_string(io::stdin())
         } else {
-            fs::read_to_string(path)?
+            fs::read_to_string(&path)
+        };
+        let label = path.to_string_lossy();
+        let text = match input {
+            Ok(text) => text,
+            Err(error) => {
+                writeln!(out, "input error\t{label}: {error}")?;
+                code = ExitCode::FAILURE;
+                continue;
+            }
+        };
+        let doc = match org_parser_rs::try_parse(&text) {
+            Ok(doc) => doc,
+            Err(error) => {
+                writeln!(out, "skipped\t{label}: {error}")?;
+                code = ExitCode::FAILURE;
+                continue;
+            }
         };
         writeln!(requests, "{}", json!({ "id": id, "text": text }))?;
 
@@ -60,9 +79,11 @@ fn parse_documents(worker: &mut Child) -> io::Result<()> {
         if reply["id"] != id {
             return Err(io::Error::other(format!("Expected reply {id} from Emacs")));
         }
-        io::stdout().write_all(line.as_bytes())?;
+        if !org_dft::check(&mut out, &label, &doc, &reply)? {
+            code = ExitCode::FAILURE;
+        }
     }
-    Ok(())
+    Ok(code)
 }
 
 #[test]
