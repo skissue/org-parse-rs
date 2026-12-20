@@ -1,6 +1,7 @@
 use crate::elements::{Position, keyword};
 use crate::inline::target_value;
 use crate::syntax::{case_fold, is_alnum};
+use crate::time::{Case, planning};
 use crate::{
     AffiliatedKind, Context, Document, Element, ElementKind, Heading, Headline, LinkFormat, Object,
     ObjectKind, ParseError, Parser, RowKind, Section, Table, Todo, first_line, skip_blank,
@@ -428,7 +429,7 @@ impl<'s> Parser<'s, '_> {
             let end = children.last().map_or(section_end, |h| h.span.end);
             result.push(Headline {
                 span: start..end,
-                heading: self.heading(line, level),
+                heading: self.heading(line, level, body),
                 section: self.section(body, Position::Heading),
                 children,
             });
@@ -452,7 +453,7 @@ impl<'s> Parser<'s, '_> {
         level(line).filter(|n| n.get() >= min)
     }
 
-    pub(super) fn task_bounds(&self, text: &'s str, line: &str) -> (Option<&'s str>, usize) {
+    fn task_bounds(&self, text: &'s str, line: &str) -> (Option<&'s str>, usize) {
         let mut end = line.len();
         for next in text[end..].split_inclusive('\n') {
             if let Some(level) = level(next) {
@@ -475,8 +476,12 @@ impl<'s> Parser<'s, '_> {
         line: &'s str,
         depth: NonZeroUsize,
     ) -> (ElementKind<'s>, usize) {
-        let heading = self.heading(line.trim_end_matches('\n'), depth);
         let (contents, len) = self.task_bounds(text, line);
+        let heading = self.heading(
+            line.trim_end_matches('\n'),
+            depth,
+            contents.unwrap_or_default(),
+        );
         let body = contents.map(|s| self.body_at(s, Position::Heading));
         (ElementKind::InlineTask { heading, body }, len)
     }
@@ -509,8 +514,9 @@ impl<'s> Parser<'s, '_> {
         title.strip_prefix("COMMENT").unwrap_or(title)
     }
 
-    fn heading(&self, line: &'s str, level: NonZeroUsize) -> Heading<'s> {
-        let (todo, rest) = self.split_todo(line[level.get()..].trim_start_matches([' ', '\t']));
+    fn heading(&self, line: &'s str, true_level: NonZeroUsize, body: &'s str) -> Heading<'s> {
+        let (todo, rest) =
+            self.split_todo(line[true_level.get()..].trim_start_matches([' ', '\t']));
         let rest = rest.trim_start_matches([' ', '\t']);
         let (priority, mut rest) = rest
             .match_indices("[#")
@@ -533,13 +539,19 @@ impl<'s> Parser<'s, '_> {
             Vec::new()
         };
         Heading {
-            level,
+            true_level,
+            level: if self.odd_levels_only {
+                NonZeroUsize::new(true_level.get() / 2 + 1).unwrap()
+            } else {
+                true_level
+            },
             todo,
             priority,
             commented,
             raw_title: rest.trim(),
             title,
             tags,
+            planning: planning(first_line(body), Case::Fold),
         }
     }
 }

@@ -1,4 +1,5 @@
 use crate::syntax::{is_alnum, is_space, joins_latin_word};
+use crate::time::{Case, DiaryTail, timestamp};
 use crate::{Object, ObjectKind as Kind, Parser};
 
 mod citation;
@@ -23,7 +24,7 @@ type Match<'s> = Option<(Kind<'s>, usize)>;
 #[derive(Default)]
 struct Scan<'s> {
     no_bracket_close: bool,
-    diary: Option<Option<crate::time::DiaryTail<'s>>>,
+    diary: Option<Option<DiaryTail<'s>>>,
     resume_angles_at: usize,
     last_date_close: Option<usize>,
 }
@@ -174,7 +175,7 @@ impl<'s> Parser<'s, '_> {
                 if (rest.starts_with("<%%(")
                     || (rest.as_bytes().get(1).is_some_and(u8::is_ascii_digit)
                         && self.has_date_close(rest, scan)))
-                    && let Some(ts) = crate::time::timestamp(rest, &mut scan.diary)
+                    && let Some(ts) = timestamp(rest, &mut scan.diary, Case::Fold)
                 {
                     let len = ts.raw.len();
                     return Some((Kind::Timestamp(Box::new(ts)), len));

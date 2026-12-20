@@ -108,9 +108,7 @@ impl<'s> Parser<'s, '_> {
                 cursor += line.len();
                 continue;
             }
-            if self.task_level(line).is_some() {
-                cursor += self.task_bounds(rest, line).1;
-            } else if indent(line) > column {
+            if indent(line) > column {
                 cursor += enclosed_len(rest, trimmed).unwrap_or(line.len());
             } else if indent(line) == column
                 && let Some(next) = bullet(line)

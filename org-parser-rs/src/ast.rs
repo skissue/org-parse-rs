@@ -19,6 +19,9 @@ pub struct Headline<'s> {
 
 #[derive(Debug)]
 pub struct Heading<'s> {
+    /// Number of leading stars, which determines outline nesting.
+    pub true_level: NonZeroUsize,
+    /// Org's effective level after applying `#+STARTUP: odd` or `oddeven`.
     pub level: NonZeroUsize,
     pub todo: Option<Todo<'s>>,
     pub priority: Option<usize>,
@@ -26,6 +29,9 @@ pub struct Heading<'s> {
     pub raw_title: &'s str,
     pub title: Vec<Object<'s>>,
     pub tags: Vec<&'s str>,
+    /// The heading's own time properties, which can differ from the
+    /// [`ElementKind::Planning`] values on the same line.
+    pub planning: Option<Box<Planning<'s>>>,
 }
 
 impl Heading<'_> {

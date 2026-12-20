@@ -81,7 +81,13 @@ pub enum Unit {
     Year,
 }
 
-fn interval(text: &str) -> Option<(Interval, &str)> {
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Case {
+    Exact,
+    Fold,
+}
+
+fn interval(text: &str, case: Case) -> Option<(Interval, &str)> {
     let n = text.bytes().take_while(u8::is_ascii_digit).count();
     let value = text[..n].parse().ok()?;
     let unit = match text.as_bytes().get(n)? {
@@ -90,12 +96,14 @@ fn interval(text: &str) -> Option<(Interval, &str)> {
         b'w' => Unit::Week,
         b'm' => Unit::Month,
         b'y' => Unit::Year,
+        // Org folds the search, but dispatches on the original character.
+        b'H' | b'D' | b'W' | b'M' | b'Y' if case == Case::Fold => Unit::Year,
         _ => return None,
     };
     Some((Interval { value, unit }, &text[n + 1..]))
 }
 
-fn repeater(raw: &str) -> Option<Repeater> {
+fn repeater(raw: &str, case: Case) -> Option<Repeater> {
     raw.match_indices('+').find_map(|(i, _)| {
         let kind = if raw[..i].ends_with('+') {
             RepeatKind::CatchUp
@@ -104,8 +112,11 @@ fn repeater(raw: &str) -> Option<Repeater> {
         } else {
             RepeatKind::Cumulate
         };
-        let (period, tail) = interval(&raw[i + 1..])?;
-        let deadline = tail.strip_prefix('/').and_then(interval).map(|(d, _)| d);
+        let (period, tail) = interval(&raw[i + 1..], case)?;
+        let deadline = tail
+            .strip_prefix('/')
+            .and_then(|s| interval(s, case))
+            .map(|(d, _)| d);
         Some(Repeater {
             kind,
             interval: period,
@@ -114,9 +125,9 @@ fn repeater(raw: &str) -> Option<Repeater> {
     })
 }
 
-fn warning(raw: &str) -> Option<Warning> {
+fn warning(raw: &str, case: Case) -> Option<Warning> {
     raw.match_indices('-').find_map(|(i, _)| {
-        let (interval, _) = interval(&raw[i + 1..])?;
+        let (interval, _) = interval(&raw[i + 1..], case)?;
         Some(Warning {
             first_only: raw[..i].ends_with('-'),
             interval,
@@ -213,6 +224,7 @@ fn diary_tail(diary: &str) -> Option<DiaryTail<'_>> {
 pub(crate) fn timestamp<'s>(
     text: &'s str,
     cache: &mut Option<Option<DiaryTail<'s>>>,
+    case: Case,
 ) -> Option<Timestamp<'s>> {
     if let Some(diary) = text.strip_prefix("<%%(") {
         let fields = cache.get_or_insert_with(|| diary_tail(diary)).as_ref()?;
@@ -256,32 +268,37 @@ pub(crate) fn timestamp<'s>(
         start,
         time,
         end,
-        repeater: repeater(raw),
-        warning: warning(raw),
+        repeater: repeater(raw, case),
+        warning: warning(raw, case),
     })
 }
 
-pub(crate) fn planning(line: &str) -> Option<Planning<'_>> {
-    let key = line.split_once(':')?.0;
-    if !["SCHEDULED", "DEADLINE", "CLOSED"]
-        .iter()
-        .any(|s| key.eq_ignore_ascii_case(s))
-    {
+pub(crate) fn planning(line: &str, case: Case) -> Option<Box<Planning<'_>>> {
+    const KEYS: [&str; 3] = ["SCHEDULED", "DEADLINE", "CLOSED"];
+    let key = line.trim_start_matches([' ', '\t']).split_once(':')?.0;
+    if !KEYS.iter().any(|s| key.eq_ignore_ascii_case(s)) {
         return None;
     }
-    let mut result = Planning::default();
+    let mut result = Box::<Planning>::default();
     for (i, _) in line.match_indices(':') {
-        let prefix = &line[..i];
-        let value = || timestamp(line[i + 1..].trim_start_matches([' ', '\t']), &mut None);
-        if prefix.ends_with("SCHEDULED") {
-            result.scheduled = value();
-        }
-        if prefix.ends_with("DEADLINE") {
-            result.deadline = value();
-        }
-        if prefix.ends_with("CLOSED") {
-            result.closed = value();
-        }
+        let Some(key) = KEYS.iter().find_map(|&word| {
+            let key = line.get(i.checked_sub(word.len())?..i)?;
+            (key == word || case == Case::Fold && key.eq_ignore_ascii_case(word)).then_some(key)
+        }) else {
+            continue;
+        };
+        // The heading search also finds mixed-case keywords. Only the exact
+        // spellings select scheduled or deadline; all other matches set closed.
+        let slot = match key {
+            "SCHEDULED" => &mut result.scheduled,
+            "DEADLINE" => &mut result.deadline,
+            _ => &mut result.closed,
+        };
+        *slot = timestamp(
+            line[i + 1..].trim_start_matches([' ', '\t']),
+            &mut None,
+            case,
+        );
     }
     Some(result)
 }
@@ -326,7 +343,7 @@ pub(crate) fn clock(line: &str) -> Option<ElementKind<'_>> {
         return None;
     }
     Some(ElementKind::Clock {
-        timestamp: timestamp(stamp, &mut None).map(Box::new),
+        timestamp: timestamp(stamp, &mut None, Case::Fold).map(Box::new),
         duration,
     })
 }

@@ -1,6 +1,7 @@
 use crate::{
     Body, Context, Element, ElementKind as Kind, NodeProperty, Parser, first_line, skip_blank,
     syntax::is_word,
+    time::{Case, planning},
 };
 
 mod blocks;
@@ -107,9 +108,9 @@ impl<'s> Parser<'s, '_> {
             return Some(self.inline_task(text, line, level));
         }
         if position == Position::Heading
-            && let Some(plan) = crate::time::planning(trimmed)
+            && let Some(plan) = planning(line, Case::Exact)
         {
-            return Some((Kind::Planning(Box::new(plan)), line.len()));
+            return Some((Kind::Planning(plan), line.len()));
         }
         if let Some(clock) = crate::time::clock(trimmed) {
             return Some((clock, line.len()));
