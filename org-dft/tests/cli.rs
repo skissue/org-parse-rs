@@ -2,7 +2,6 @@ use std::io::Write;
 use std::process::{Command, Output, Stdio};
 
 #[test]
-#[ignore = "requires org-emacs from nix-shell"]
 fn groups_additive_drawer_properties_on_their_owner() {
     check_stdin(concat!(
         ":PROPERTIES:\n:header-args+: a\n:HEADER-ARGS+: b\n:END:\n",
@@ -11,7 +10,6 @@ fn groups_additive_drawer_properties_on_their_owner() {
 }
 
 #[test]
-#[ignore = "requires org-emacs from nix-shell"]
 fn drawer_keys_follow_emacs_upcase() {
     check_stdin(concat!(
         "* H\n:PROPERTIES:\n",
@@ -22,25 +20,21 @@ fn drawer_keys_follow_emacs_upcase() {
 }
 
 #[test]
-#[ignore = "requires org-emacs from nix-shell"]
 fn distinguishes_empty_babel_headers_from_absent_ones() {
     check_stdin("#+CALL: test[]()\n#+CALL: test()\ncall_test[]() call_test()\n");
 }
 
 #[test]
-#[ignore = "requires org-emacs from nix-shell"]
 fn category_prefix_can_be_part_of_a_longer_keyword() {
     check_stdin("#+CATEGORY: first\n#+category:foo:bar\n#+CATEGORYX: unrelated\n");
 }
 
 #[test]
-#[ignore = "requires org-emacs from nix-shell"]
 fn compares_star_counts_and_effective_levels() {
     check_stdin("#+STARTUP: odd\n**** Four\n***** Five\n*************** Deep\n");
 }
 
 #[test]
-#[ignore = "requires org-emacs from nix-shell"]
 fn fnlocal_applies_to_footnote_headings_across_the_document() {
     check_stdin(concat!(
         "* Footnotes\n* Settings\n",
@@ -54,13 +48,11 @@ fn fnlocal_applies_to_footnote_headings_across_the_document() {
 }
 
 #[test]
-#[ignore = "requires org-emacs from nix-shell"]
 fn compares_heading_times_separately_from_planning_elements() {
     check_stdin("* A\nscheduled: <2026-01-01>\n* B\nSCHEDULED: <2026-01-02 +1M>\n");
 }
 
 #[test]
-#[ignore = "requires org-emacs from nix-shell"]
 fn compares_unbounded_counts_and_signed_block_offsets() {
     let digits = "9".repeat(310);
     check_stdin(&format!(
@@ -72,7 +64,6 @@ fn compares_unbounded_counts_and_signed_block_offsets() {
 }
 
 #[test]
-#[ignore = "requires org-emacs from nix-shell"]
 fn checks_stdin_with_the_rust_parser() {
     check_stdin(concat!(
         "# comment\n\n:PROPERTIES:\n:Detached: yes\n:END:\n",
@@ -90,7 +81,6 @@ fn checks_stdin_with_the_rust_parser() {
 }
 
 #[test]
-#[ignore = "requires org-emacs from nix-shell"]
 fn reports_unreadable_inputs_and_continues_the_batch() {
     // A directory cannot be read as an Org file, even when running as root.
     let output = run(&["-", ".", "-"], "* First\n");
@@ -104,7 +94,6 @@ fn reports_unreadable_inputs_and_continues_the_batch() {
 }
 
 #[test]
-#[ignore = "requires org-emacs from nix-shell"]
 fn skips_excessive_depth_and_continues_the_batch() {
     let limit = org_parser_rs::Config::default().max_headline_depth;
     let text: String = (1..=limit + 1)

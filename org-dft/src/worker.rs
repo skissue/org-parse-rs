@@ -62,7 +62,6 @@ impl Worker {
 }
 
 #[test]
-#[ignore = "requires org-emacs from nix-shell"]
 fn worker_handles_crlf_and_recovers_after_malformed_input() -> io::Result<()> {
     let mut worker = start_worker()?;
     let mut stdin = worker.stdin.take().unwrap();

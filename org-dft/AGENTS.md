@@ -1,4 +1,4 @@
-- In `nix-shell`, run `cargo run -q -p org-dft -- one.org two.org` or omit paths for one document on stdin. Run `cargo test -p org-dft -- --include-ignored` to include the live worker tests.
+- In `nix-shell`, run `cargo run -q -p org-dft -- one.org two.org` or omit paths for one document on stdin. `cargo test -p org-dft` runs the live worker tests by default.
 - Check documents serially with one persistent `org-emacs` worker (`EMACS` overrides it) and a fresh buffer per document. Use both parsers’ default settings.
 - Keep the exporter mechanical. Map the public Rust AST to Org properties in `src/compare/project.rs` without defining another AST. In `src/compare.rs`, resolve `ref` and `shared` by value and convert one-based character positions to zero-based UTF-8 byte offsets.
 - Compare by owning slot and index, not `:parent` pointers or node IDs. Preserve ordered children and affiliations, empty text runs, ranges, blank counts, symbols versus strings, and dotted pairs versus lists. Exclude buffer and cache state, `:secondary` descriptors and the redundant `:structure` index.
