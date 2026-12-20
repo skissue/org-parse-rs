@@ -17,6 +17,7 @@ pub enum Failure {
     Invalid(String),
 }
 
+/// Compare a parsed document with the exported tree in a worker reply's `ok` field.
 pub fn compare(doc: &Document<'_>, tree: &Value) -> Result<(), Failure> {
     let mut check = Check {
         nodes: array(&tree["nodes"], "nodes")?,

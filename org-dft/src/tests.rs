@@ -1,5 +1,6 @@
 use super::*;
 use org_parser_rs::parse;
+use serde_json::json;
 
 // Independent of Emacs at test time. The title is shared, the root is not
 // first, and the positions after é count characters rather than bytes.

@@ -1,14 +1,9 @@
 //! Check each Org file (or one document on stdin) against the same Emacs worker.
 
-mod compare;
-#[cfg(test)]
-mod tests;
-
 use std::io::{self, BufRead, BufReader, Write};
 use std::process::{Child, Command, ExitCode, Stdio};
 use std::{env, fs};
 
-use compare::Failure;
 use serde_json::{Value, json};
 
 fn start_worker() -> io::Result<Child> {
@@ -67,33 +62,11 @@ fn check_documents(worker: &mut Child) -> io::Result<ExitCode> {
         if reply["id"] != id {
             return Err(io::Error::other(format!("Expected reply {id} from Emacs")));
         }
-        if !check(&mut out, &path.to_string_lossy(), &text, &reply)? {
+        if !org_dft::check(&mut out, &path.to_string_lossy(), &text, &reply)? {
             code = ExitCode::FAILURE;
         }
     }
     Ok(code)
-}
-
-fn check(out: &mut impl Write, label: &str, text: &str, reply: &Value) -> io::Result<bool> {
-    if let Some(error) = reply.get("error") {
-        writeln!(out, "reference error\t{label}: {error}")?;
-        return Ok(false);
-    }
-    let reference = &reply["ok"];
-    let doc = org_parser_rs::parse(text);
-    match compare::compare(&doc, reference) {
-        Ok(()) => {
-            writeln!(out, "ok\t{label}")?;
-            return Ok(true);
-        }
-        Err(Failure::Mismatch(why)) => {
-            writeln!(out, "mismatch\t{label}: {why}")?;
-            writeln!(out, "Emacs:\n{reference:#}\nRust:\n{doc:#?}")?;
-        }
-        Err(Failure::Incomplete(why)) => writeln!(out, "incomplete\t{label}: {why}")?,
-        Err(Failure::Invalid(why)) => writeln!(out, "invalid export\t{label}: {why}")?,
-    }
-    Ok(false)
 }
 
 #[test]
