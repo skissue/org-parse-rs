@@ -1,9 +1,14 @@
-//! Send each Org file (or one document on stdin) to the same Emacs worker.
+//! Check each Org file (or one document on stdin) against the same Emacs worker.
+
+mod compare;
+#[cfg(test)]
+mod tests;
 
 use std::io::{self, BufRead, BufReader, Write};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command, ExitCode, Stdio};
 use std::{env, fs};
 
+use compare::Failure;
 use serde_json::{Value, json};
 
 fn start_worker() -> io::Result<Child> {
@@ -19,21 +24,21 @@ fn start_worker() -> io::Result<Child> {
         .map_err(|e| io::Error::new(e.kind(), format!("Could not start {emacs:?}: {e}")))
 }
 
-fn main() -> io::Result<()> {
+fn main() -> io::Result<ExitCode> {
     let mut worker = start_worker()?;
-    let result = parse_documents(&mut worker);
+    let result = check_documents(&mut worker);
     if result.is_err() {
         let _ = worker.kill();
     }
     let status = worker.wait()?;
-    result?;
+    let code = result?;
     if !status.success() {
         return Err(io::Error::other(format!("Emacs exited with {status}")));
     }
-    Ok(())
+    Ok(code)
 }
 
-fn parse_documents(worker: &mut Child) -> io::Result<()> {
+fn check_documents(worker: &mut Child) -> io::Result<ExitCode> {
     let mut requests = worker.stdin.take().unwrap();
     let mut replies = BufReader::new(worker.stdout.take().unwrap());
     let mut paths: Vec<_> = env::args_os().skip(1).collect();
@@ -41,11 +46,13 @@ fn parse_documents(worker: &mut Child) -> io::Result<()> {
         paths.push("-".into());
     }
 
+    let mut out = io::stdout().lock();
+    let mut code = ExitCode::SUCCESS;
     for (id, path) in paths.into_iter().enumerate() {
         let text = if path == "-" {
             io::read_to_string(io::stdin())?
         } else {
-            fs::read_to_string(path)?
+            fs::read_to_string(&path)?
         };
         writeln!(requests, "{}", json!({ "id": id, "text": text }))?;
 
@@ -60,9 +67,33 @@ fn parse_documents(worker: &mut Child) -> io::Result<()> {
         if reply["id"] != id {
             return Err(io::Error::other(format!("Expected reply {id} from Emacs")));
         }
-        io::stdout().write_all(line.as_bytes())?;
+        if !check(&mut out, &path.to_string_lossy(), &text, &reply)? {
+            code = ExitCode::FAILURE;
+        }
     }
-    Ok(())
+    Ok(code)
+}
+
+fn check(out: &mut impl Write, label: &str, text: &str, reply: &Value) -> io::Result<bool> {
+    if let Some(error) = reply.get("error") {
+        writeln!(out, "reference error\t{label}: {error}")?;
+        return Ok(false);
+    }
+    let reference = &reply["ok"];
+    let doc = org_parser_rs::parse(text);
+    match compare::compare(&doc, reference) {
+        Ok(()) => {
+            writeln!(out, "ok\t{label}")?;
+            return Ok(true);
+        }
+        Err(Failure::Mismatch(why)) => {
+            writeln!(out, "mismatch\t{label}: {why}")?;
+            writeln!(out, "Emacs:\n{reference:#}\nRust:\n{doc:#?}")?;
+        }
+        Err(Failure::Incomplete(why)) => writeln!(out, "incomplete\t{label}: {why}")?,
+        Err(Failure::Invalid(why)) => writeln!(out, "invalid export\t{label}: {why}")?,
+    }
+    Ok(false)
 }
 
 #[test]
