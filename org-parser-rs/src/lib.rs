@@ -63,6 +63,7 @@ impl Config {
         let mut parser = Parser {
             source,
             config: self,
+            odd_levels_only: false,
             todos: Vec::new(),
             abbreviations: self
                 .link_abbreviations
@@ -79,6 +80,7 @@ impl Config {
 struct Parser<'s: 'config, 'config> {
     source: &'s str,
     config: &'config Config,
+    odd_levels_only: bool,
     todos: Vec<Todo<'s>>,
     abbreviations: HashMap<&'config str, Vec<&'config str>>,
     radio_targets: HashMap<char, Vec<&'s str>>,

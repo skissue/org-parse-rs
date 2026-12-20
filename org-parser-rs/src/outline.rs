@@ -113,8 +113,11 @@ impl<'s> Parser<'s, '_> {
                 candidate = false;
                 start = end + line.len();
             } else if line.contains("<<<")
-                || keyword(line)
-                    .is_some_and(|(key, _)| todo_key(key) || key.eq_ignore_ascii_case("LINK"))
+                || keyword(line).is_some_and(|(key, _)| {
+                    todo_key(key)
+                        || key.eq_ignore_ascii_case("LINK")
+                        || key.eq_ignore_ascii_case("STARTUP")
+                })
             {
                 candidate = true;
             }
@@ -293,6 +296,15 @@ impl<'s> Parser<'s, '_> {
                 E::Keyword { key, value } if key == "LINK" => {
                     if let Some((name, template)) = abbreviation(value) {
                         self.abbreviations.entry(name).or_default().push(template);
+                    }
+                }
+                E::Keyword { key, value } if key == "STARTUP" => {
+                    for option in value.split([' ', '\t', '\n', '\x0b', '\x0c', '\r']) {
+                        if option.eq_ignore_ascii_case("odd") {
+                            self.odd_levels_only = true;
+                        } else if option.eq_ignore_ascii_case("oddeven") {
+                            self.odd_levels_only = false;
+                        }
                     }
                 }
                 E::Keyword { key, value } if todo_key(key) => {
