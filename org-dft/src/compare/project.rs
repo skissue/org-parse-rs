@@ -390,7 +390,7 @@ impl<'s> Project<'s> {
             Some(Checkbox::Partial) => sym("trans"),
             None => Value::Null,
         };
-        n[":counter"] = json!(item.counter);
+        n[":counter"] = json!(item.counter.map(count));
         n[":tag"] = self.secondary(&item.tag);
         n[":pre-blank"] = item.body.pre_blank.into();
         self.body(&mut n, &item.body);

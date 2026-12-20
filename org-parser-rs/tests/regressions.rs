@@ -834,13 +834,39 @@ fn space_only_first_line_stays_in_the_block_paragraph() {
 fn list_counter_prefix_ignores_case() {
     let doc = parse("1. [@START:3] item");
     let [item] = exactly(items(&doc));
-    assert_eq!(item.counter, Some(3));
+    assert_eq!(item.counter, Some(Count::Small(3)));
     let [paragraph] = exactly(elements!(&doc, E::Paragraph(_)));
     assert_eq!(paragraph.span.start, 14);
     let E::Paragraph(contents) = &paragraph.kind else {
         panic!()
     };
     assert_objects!(contents, [O::Text("item")]);
+}
+
+#[test]
+fn oversized_list_counter_leaves_the_checkbox_and_body_intact() {
+    let digits = "9".repeat(310);
+    let source = format!("1. [@start:000{digits}] [X] first");
+    let doc = parse(&source);
+    let [item] = exactly(items(&doc));
+    assert_eq!(item.counter.unwrap().to_string(), digits);
+    let Some(Count::Large(value)) = item.counter else {
+        panic!()
+    };
+    assert!(source.substr_range(value).is_some());
+    assert!(matches!(item.checkbox, Some(Checkbox::On)));
+    assert_eq!(&source[item.body.span.clone().unwrap()], "first");
+}
+
+#[test]
+fn list_counters_require_a_single_letter_or_decimal_digits() {
+    let doc = parse("1. [@000] zero\n2. [@z] last\n3. [@] empty\n4. [@+2] sign\n5. [@2z] mixed");
+    let [zero, letter, empty, signed, mixed] = exactly(items(&doc));
+    assert_eq!(zero.counter, Some(Count::Small(0)));
+    assert_eq!(letter.counter, Some(Count::Small(26)));
+    for item in [empty, signed, mixed] {
+        assert_eq!(item.counter, None);
+    }
 }
 
 #[test]

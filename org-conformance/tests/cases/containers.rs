@@ -14,7 +14,7 @@ mod item_parser {
     fn explicit_counter() {
         let doc = parse("6. [@6] item");
         let [item] = exactly(items(&doc));
-        assert_eq!(item.counter, Some(6));
+        assert_eq!(item.counter, Some(Count::Small(6)));
     }
 
     #[test]

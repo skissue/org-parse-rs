@@ -185,7 +185,7 @@ pub struct Item<'s> {
     pub span: Range<usize>,
     pub post_blank: usize,
     pub bullet: &'s str,
-    pub counter: Option<usize>,
+    pub counter: Option<Count<'s>>,
     pub checkbox: Option<Checkbox>,
     pub tag: Vec<Object<'s>>,
     pub body: Body<'s>,

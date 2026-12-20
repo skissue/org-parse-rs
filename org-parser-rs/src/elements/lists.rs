@@ -1,5 +1,5 @@
 use super::{Kind, Position, blocks, delimited, drawer_bounds, keyword};
-use crate::{Checkbox, Context, Item, ListKind, Parser, first_line};
+use crate::{Checkbox, Context, Count, Item, ListKind, Parser, first_line};
 
 fn indent(line: &str) -> usize {
     let mut column = 0;
@@ -29,7 +29,7 @@ pub(super) fn bullet(line: &str) -> Option<&str> {
     Some(&text[..text.len() - rest.trim_start_matches([' ', '\t']).len()])
 }
 
-fn counter(text: &str) -> Option<(usize, &str)> {
+fn counter(text: &str) -> Option<(Count<'_>, &str)> {
     let (value, after) = text.strip_prefix("[@")?.split_once(']')?;
     let value = match value.split_once(':') {
         Some((prefix, number)) if prefix.eq_ignore_ascii_case("start") => number,
@@ -38,10 +38,14 @@ fn counter(text: &str) -> Option<(usize, &str)> {
     };
     let number = match value.as_bytes() {
         [letter] if letter.is_ascii_alphabetic() => {
-            (letter.to_ascii_uppercase() - b'A' + 1) as usize
+            Count::Small(u64::from(letter.to_ascii_uppercase() - b'A' + 1))
         }
-        digits if digits.iter().all(u8::is_ascii_digit) => value.parse().ok()?,
-        _ => return None,
+        _ => {
+            let (count, "") = Count::parse_prefix(value)? else {
+                return None;
+            };
+            count
+        }
     };
     Some((number, after.trim_start_matches([' ', '\t'])))
 }
